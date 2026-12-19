@@ -20,7 +20,7 @@ license = "MIT"
 # because whisper.cpp publishes no Vulkan build for Windows.
 # Empty sha256 = not published yet; the download is skipped.
 id = "whisper-vulkan"
-url = "https://github.com/OWNER/moteinspelaren/releases/download/whisper-v1.9.6/whisper-vulkan-x64.zip"
+url = "https://github.com/George3235/moteinspelaren/releases/download/whisper-v1.9.6/whisper-vulkan-x64.zip"
 sha256 = ""
 size = 0
 path = "bin/whisper-vulkan.zip"
