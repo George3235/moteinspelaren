@@ -1,0 +1,84 @@
+# Every file the app may download. Versions are pinned and each file is checked
+# against its SHA-256 before use. `path` is relative to the data folder.
+# `tiers` says which performance tiers need the file. Zip files are unpacked
+# into a folder with the same name (without .zip).
+# Language models are added in phase 5.
+
+# --- Programs ---------------------------------------------------------------
+
+[[file]]
+id = "whisper-cpu"
+url = "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip"
+sha256 = "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b"
+size = 9168428
+path = "bin/whisper-cpu.zip"
+tiers = ["latt", "mellan", "stark"]
+license = "MIT"
+
+[[file]]
+# Built by our own GitHub Actions workflow (.github/workflows/build-whisper.yml),
+# because whisper.cpp publishes no Vulkan build for Windows.
+# Empty sha256 = not published yet; the download is skipped.
+id = "whisper-vulkan"
+url = "https://github.com/OWNER/moteinspelaren/releases/download/whisper-v1.9.6/whisper-vulkan-x64.zip"
+sha256 = ""
+size = 0
+path = "bin/whisper-vulkan.zip"
+tiers = ["latt", "mellan", "stark"]
+license = "MIT"
+
+[[file]]
+id = "llama-cpu"
+url = "https://github.com/ggml-org/llama.cpp/releases/download/b13492/llama-b13492-bin-win-cpu-x64.zip"
+sha256 = "b9b9a021a706852e178349dc5cc3d94f33df0afb0231618dc741d96ae2f840c8"
+size = 27699413
+path = "bin/llama-cpu.zip"
+tiers = ["latt", "mellan", "stark"]
+license = "MIT"
+
+[[file]]
+id = "llama-vulkan"
+url = "https://github.com/ggml-org/llama.cpp/releases/download/b13492/llama-b13492-bin-win-vulkan-x64.zip"
+sha256 = "9c198f78a3b2c2ec118690dcc85ec54fb82e98022f91d4514fbfbcae71670a81"
+size = 31021092
+path = "bin/llama-vulkan.zip"
+tiers = ["latt", "mellan", "stark"]
+license = "MIT"
+
+# --- Speech models ----------------------------------------------------------
+
+[[file]]
+id = "silero-vad"
+url = "https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v6.2.0.bin"
+sha256 = "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"
+size = 885098
+path = "modeller/ggml-silero-v6.2.0.bin"
+tiers = ["latt", "mellan", "stark"]
+license = "MIT"
+
+[[file]]
+id = "kb-whisper-small-q5_0"
+url = "https://huggingface.co/KBLab/kb-whisper-small/resolve/3564d61a42fc210ceaa55a22a96dd64478959c78/ggml-model-q5_0.bin"
+sha256 = "6768836a51abc902e420c613153e6d418c90ea2774e913274d02ab23170225b7"
+size = 175209680
+path = "modeller/kb-whisper-small-q5_0.bin"
+tiers = ["latt"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-large-q5_0"
+url = "https://huggingface.co/KBLab/kb-whisper-large/resolve/d5d5984b4d8f7c4847a8ea203f1976285fb28300/ggml-model-q5_0.bin"
+sha256 = "6d2863812d7410322bb7d8647a5c7260761300fa946714c9ed66d22bb30bcb19"
+size = 1081140203
+path = "modeller/kb-whisper-large-q5_0.bin"
+tiers = ["mellan"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-large"
+url = "https://huggingface.co/KBLab/kb-whisper-large/resolve/d5d5984b4d8f7c4847a8ea203f1976285fb28300/ggml-model.bin"
+sha256 = "b66f2dda369a88f6c03fe37326d7cc37aa216f6f34e6fc1be686e497ba9c2f39"
+size = 3095033483
+path = "modeller/kb-whisper-large.bin"
+tiers = ["stark"]
+license = "Apache-2.0"

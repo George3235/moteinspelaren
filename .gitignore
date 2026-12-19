@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+# Test audio and local model files never go in the repo
+*.wav
+*.flac
+*.bin
+*.gguf

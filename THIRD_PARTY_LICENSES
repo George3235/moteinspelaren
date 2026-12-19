@@ -1,0 +1,24 @@
+Third-party software and models used by Mötesinspelaren
+=======================================================
+
+None of these are bundled in this repository. The app downloads them when the
+user asks for it, from the sources below, and checks each file with SHA-256
+(see src/moteinspelaren/manifest.toml).
+
+Programs
+--------
+whisper.cpp v1.9.6 (CPU build b5907, Vulkan build made by our own workflow)
+  License: MIT. Source: https://github.com/ggml-org/whisper.cpp
+llama.cpp b13492 (CPU and Vulkan builds)
+  License: MIT. Source: https://github.com/ggml-org/llama.cpp
+
+Models
+------
+KB-Whisper small and large (ggml), KBLab, National Library of Sweden
+  License: Apache-2.0. Source: https://huggingface.co/KBLab
+Silero VAD v6.2.0 (ggml conversion for whisper.cpp)
+  License: MIT. Source: https://huggingface.co/ggml-org/whisper-vad
+
+Development tools (not shipped)
+-------------------------------
+pytest (MIT), ruff (MIT), uv (MIT/Apache-2.0)

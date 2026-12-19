@@ -1,0 +1,53 @@
+# Builds whisper.cpp with Vulkan for Windows x64 from the official source,
+# because whisper.cpp publishes no Vulkan build for Windows.
+# Run it by hand (Actions -> Build whisper.cpp -> Run workflow). It publishes a
+# release with the zip and its SHA-256; copy both into src/moteinspelaren/manifest.toml.
+name: Build whisper.cpp (Vulkan)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  WHISPER_VERSION: v1.9.6
+  VULKAN_VERSION: 1.4.357.0
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out whisper.cpp
+        uses: actions/checkout@v6
+        with:
+          repository: ggml-org/whisper.cpp
+          ref: ${{ env.WHISPER_VERSION }}
+
+      - name: Install Vulkan SDK
+        run: |
+          curl.exe -o $env:RUNNER_TEMP/VulkanSDK-Installer.exe -L "https://sdk.lunarg.com/sdk/download/${env:VULKAN_VERSION}/windows/vulkansdk-windows-X64-${env:VULKAN_VERSION}.exe"
+          & "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" --accept-licenses --default-answer --confirm-command install
+          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\${env:VULKAN_VERSION}"
+
+      - name: Build
+        run: |
+          cmake -B build -DGGML_VULKAN=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j
+
+      - name: Package
+        run: |
+          Compress-Archive -Path build/bin/Release/* -DestinationPath whisper-vulkan-x64.zip
+          (Get-FileHash whisper-vulkan-x64.zip -Algorithm SHA256).Hash.ToLower() | Tee-Object sha256.txt
+          (Get-Item whisper-vulkan-x64.zip).Length | Tee-Object size.txt
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $sha = Get-Content sha256.txt
+          $size = Get-Content size.txt
+          gh release create "whisper-${env:WHISPER_VERSION}" whisper-vulkan-x64.zip `
+            --repo "${{ github.repository }}" `
+            --title "whisper.cpp ${env:WHISPER_VERSION} (Vulkan, Windows x64)" `
+            --notes "Built from ggml-org/whisper.cpp ${env:WHISPER_VERSION} with Vulkan SDK ${env:VULKAN_VERSION}. sha256: $sha, size: $size bytes."
