@@ -7,23 +7,24 @@
 # --- Programs ---------------------------------------------------------------
 
 [[file]]
+# whisper.cpp is built by our own workflow (.github/workflows/build-whisper.yml):
+# a CPU and a Vulkan build from the same commit. Empty sha256 = not published yet,
+# the download is skipped. Program paths carry the version, so a new version gets
+# a fresh folder instead of being unpacked over the old one.
 id = "whisper-cpu"
-url = "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip"
-sha256 = "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b"
-size = 9168428
-path = "bin/whisper-cpu.zip"
+url = "https://github.com/George3235/moteinspelaren/releases/download/whisper-v1.9.6-b2/whisper-cpu-x64.zip"
+sha256 = ""
+size = 0
+path = "bin/whisper-v1.9.6-b2-cpu.zip"
 tiers = ["latt", "mellan", "stark"]
 license = "MIT"
 
 [[file]]
-# Built by our own GitHub Actions workflow (.github/workflows/build-whisper.yml),
-# because whisper.cpp publishes no Vulkan build for Windows.
-# Empty sha256 = not published yet; the download is skipped.
 id = "whisper-vulkan"
-url = "https://github.com/George3235/moteinspelaren/releases/download/whisper-v1.9.6/whisper-vulkan-x64.zip"
+url = "https://github.com/George3235/moteinspelaren/releases/download/whisper-v1.9.6-b2/whisper-vulkan-x64.zip"
 sha256 = ""
 size = 0
-path = "bin/whisper-vulkan.zip"
+path = "bin/whisper-v1.9.6-b2-vulkan.zip"
 tiers = ["latt", "mellan", "stark"]
 license = "MIT"
 
@@ -32,7 +33,7 @@ id = "llama-cpu"
 url = "https://github.com/ggml-org/llama.cpp/releases/download/b13492/llama-b13492-bin-win-cpu-x64.zip"
 sha256 = "b9b9a021a706852e178349dc5cc3d94f33df0afb0231618dc741d96ae2f840c8"
 size = 27699413
-path = "bin/llama-cpu.zip"
+path = "bin/llama-b13492-cpu.zip"
 tiers = ["latt", "mellan", "stark"]
 license = "MIT"
 
@@ -41,7 +42,7 @@ id = "llama-vulkan"
 url = "https://github.com/ggml-org/llama.cpp/releases/download/b13492/llama-b13492-bin-win-vulkan-x64.zip"
 sha256 = "9c198f78a3b2c2ec118690dcc85ec54fb82e98022f91d4514fbfbcae71670a81"
 size = 31021092
-path = "bin/llama-vulkan.zip"
+path = "bin/llama-b13492-vulkan.zip"
 tiers = ["latt", "mellan", "stark"]
 license = "MIT"
 

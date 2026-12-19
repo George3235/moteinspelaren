@@ -7,7 +7,7 @@ user asks for it, from the sources below, and checks each file with SHA-256
 
 Programs
 --------
-whisper.cpp v1.9.6 (CPU build b5907, Vulkan build made by our own workflow)
+whisper.cpp v1.9.6, commit 96ec4d98 (CPU and Vulkan builds made by our own workflow)
   License: MIT. Source: https://github.com/ggml-org/whisper.cpp
 llama.cpp b13492 (CPU and Vulkan builds)
   License: MIT. Source: https://github.com/ggml-org/llama.cpp

@@ -14,3 +14,8 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-19 | Zip-filer behålls efter uppackning | Enkelt bevis på att installationen är kontrollerad. Kan ändras om diskplats blir ett problem |
 | 2026-12-19 | Vulkan SDK 1.4.357.0 i bygget, samma som llama.cpp använder | Beprövad version |
 | 2026-12-19 | Bygget av whisper.cpp körs bara för hand (workflow_dispatch) | Inga oväntade releaser |
+| 2026-12-19 | Granskning av fas 1: uppackning sker i en tillfällig mapp som byter namn när den är klar, och en färdig `.part` används utan ny nedladdning | En avbruten uppackning eller nedladdning ska aldrig se klar ut eller fastna |
+| 2026-12-19 | whisper.cpp byggs i vårt flöde i två versioner, CPU och Vulkan, från samma commit (v1.9.6, `96ec4d98`), med `GGML_NATIVE=OFF` och `GGML_CPU_ALL_VARIANTS=ON` | Samma version i båda, och det fungerar på äldre processorer. Det första bygget var optimerat för GitHubs byggdator |
+| 2026-12-19 | Programmapparna har versionen i namnet (t.ex. `bin/whisper-v1.9.6-b2-cpu`) | En ny version packas inte upp över en gammal |
+| 2026-12-19 | Testljudet skapas med `scripts/testljud.ps1` (Windows-rösten Bengt) | Mätningarna ska gå att upprepa utan att ljudfiler läggs i repot |
+| 2026-12-19 | Vulkan SDK-installationsprogrammet i bygget kontrolleras inte med SHA-256, och `actions/checkout` är låst till en tagg | Påverkar bara byggmaskinen. Det som når användarna är låst med SHA-256 i manifestet. Dependabot uppdaterar actions |

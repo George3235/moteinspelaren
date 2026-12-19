@@ -44,10 +44,14 @@ uv run ruff check .
 
 | Test | Dator | Resultat |
 | --- | --- | --- |
-| Svensk testmening (18,8 s, Windows-rösten Bengt), KB-Whisper small q5_0 + VAD, CPU | AMD Ryzen, 31 GB RAM | Rätt ord för ord. 4,3 s totalt, ca 4 gånger snabbare än realtid |
-| Nedladdning av nivån Lätt (ca 240 MB) med SHA-256-kontroll | Samma | 14 s |
+| KB-Whisper small q5_0 + VAD, CPU | AMD Ryzen, 31 GB RAM | Rätt ord för ord. 4,3 s |
+| KB-Whisper small q5_0 + VAD, Vulkan | AMD RX 7700 XT (12 GB) | Rätt ord för ord. 3,1 s |
+| KB-Whisper large (full) + VAD, CPU | AMD Ryzen, 31 GB RAM | Rätt ord för ord. 22,7 s |
+| KB-Whisper large (full) + VAD, Vulkan | AMD RX 7700 XT (12 GB) | Rätt ord för ord. 7,2 s |
+| Nedladdning av nivån Lätt (ca 240 MB) med SHA-256-kontroll | | 14 s |
+| Nedladdning av nivån Stark, fortsatt efter avbrott vid 1,8 av 3,1 GB | | 39 s |
 
-Mätningar på grafikkortet (Vulkan) och på riktiga möten kommer i fas 1–3.
+Testljudet är en svensk mening på 18,8 s, inläst av Windows-rösten Bengt. Det skapas med `powershell -File scripts\testljud.ps1` (skriptet ger en något längre fil, 20,5 s, och mätningarna görs om med den efter nästa bygge). Tiderna inkluderar att modellen laddas, vilket dominerar på så kort ljud. Mätningar på riktiga möten på en timme kommer i fas 3.
 
 ## Ansvar och personuppgifter
 

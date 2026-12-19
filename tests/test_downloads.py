@@ -71,3 +71,57 @@ def test_unpublished_file_is_refused(tmp_path):
     source.write_bytes(b"x")
     with pytest.raises(downloads.DownloadError, match="inte publicerad"):
         downloads.download(make_item(source, ""), tmp_path)
+
+
+def test_interrupted_unpack_is_repaired(tmp_path):
+    source = tmp_path / "prog.zip"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("whisper-cli.exe", "x")
+    item = make_item(source, hashlib.sha256(source.read_bytes()).hexdigest(), "bin/prog.zip")
+    root = tmp_path / "data"
+    downloads.download(item, root)
+
+    folder = root / "bin" / "prog"
+    (folder / "whisper-cli.exe").unlink()
+    folder.rmdir()  # as if the computer died mid-unpack: verified zip, no folder
+    (root / "bin" / "prog.tmp").mkdir()  # half-unpacked leftovers
+    assert not downloads.is_installed(item, root)
+
+    downloads.download(item, root)
+    assert (folder / "whisper-cli.exe").exists()
+    assert downloads.is_installed(item, root)
+
+
+def test_complete_part_file_is_used_without_downloading(tmp_path):
+    content = b"klar" * 100
+    item = downloads.ManifestFile(
+        id="test",
+        url="https://invalid.invalid/never-called",
+        sha256=hashlib.sha256(content).hexdigest(),
+        size=len(content),
+        path="modeller/test.bin",
+        tiers=["latt"],
+        license="MIT",
+    )
+    part = tmp_path / "modeller" / "test.bin.part"
+    part.parent.mkdir()
+    part.write_bytes(content)
+    assert downloads.download(item, tmp_path).read_bytes() == content
+
+
+def test_full_size_corrupt_part_is_deleted(tmp_path):
+    item = downloads.ManifestFile(
+        id="test",
+        url="https://invalid.invalid/never-called",
+        sha256="0" * 64,
+        size=4,
+        path="modeller/test.bin",
+        tiers=["latt"],
+        license="MIT",
+    )
+    part = tmp_path / "modeller" / "test.bin.part"
+    part.parent.mkdir()
+    part.write_bytes(b"trasig")
+    with pytest.raises(downloads.DownloadError, match="kör igen"):
+        downloads.download(item, tmp_path)
+    assert not part.exists()

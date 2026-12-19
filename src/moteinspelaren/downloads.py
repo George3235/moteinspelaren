@@ -5,6 +5,7 @@ downloads continue where they stopped thanks to a `.part` file and HTTP Range.
 """
 
 import hashlib
+import shutil
 import tomllib
 import urllib.request
 import zipfile
@@ -57,7 +58,8 @@ def sha256_of(path: Path) -> str:
 
 def is_installed(item: ManifestFile, root: Path) -> bool:
     target = root / item.path
-    return target.exists() and sha256_of(target) == item.sha256
+    unpacked = target.suffix != ".zip" or target.with_suffix("").is_dir()
+    return unpacked and _verified(item, target)
 
 
 def download(item: ManifestFile, root: Path, progress: Progress | None = None) -> Path:
@@ -65,23 +67,38 @@ def download(item: ManifestFile, root: Path, progress: Progress | None = None) -
     if not item.published:
         raise DownloadError(f"{item.id} är inte publicerad än.")
     target = root / item.path
-    if is_installed(item, root):
-        return target
+    if not _verified(item, target):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        part = target.with_name(target.name + ".part")
+        # A run that stopped after the last byte leaves a full .part; resuming it gets HTTP 416.
+        if not (part.exists() and part.stat().st_size >= item.size):
+            _fetch(item.url, part, item.size, progress)
+        if sha256_of(part) != item.sha256:
+            part.unlink()
+            raise DownloadError(
+                f"Kontrollsumman för {item.id} stämmer inte. Filen har raderats, kör igen."
+            )
+        part.replace(target)
 
-    target.parent.mkdir(parents=True, exist_ok=True)
-    part = target.with_name(target.name + ".part")
-    _fetch(item.url, part, item.size, progress)
-
-    if sha256_of(part) != item.sha256:
-        part.unlink()
-        raise DownloadError(f"Kontrollsumman för {item.id} stämmer inte. Filen har raderats.")
-    part.replace(target)
-
-    if target.suffix == ".zip":
-        # shortcut: the zip is kept as proof of a verified install; delete it if disk space matters.
-        with zipfile.ZipFile(target) as archive:
-            archive.extractall(target.with_suffix(""))  # extractall strips ".." and absolute paths
+    if target.suffix == ".zip" and not target.with_suffix("").is_dir():
+        _unpack(target)
     return target
+
+
+def _verified(item: ManifestFile, path: Path) -> bool:
+    return path.exists() and sha256_of(path) == item.sha256
+
+
+def _unpack(zip_path: Path) -> None:
+    # Unpack beside the real folder and rename at the end, so an interrupted
+    # unpack never looks finished.
+    # shortcut: the zip is kept as proof of a verified install; delete it if disk space matters.
+    folder = zip_path.with_suffix("")
+    temp = folder.with_name(folder.name + ".tmp")
+    shutil.rmtree(temp, ignore_errors=True)
+    with zipfile.ZipFile(zip_path) as archive:
+        archive.extractall(temp)  # extractall strips ".." and absolute paths
+    temp.replace(folder)
 
 
 def _fetch(url: str, part: Path, total: int, progress: Progress | None) -> None:

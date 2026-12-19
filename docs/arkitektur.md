@@ -9,7 +9,7 @@ flowchart LR
     cli --> downloads[downloads.py<br>nedladdning + SHA-256]
     downloads --> manifest[(manifest.toml)]
     downloads --> paths[paths.py<br>%LOCALAPPDATA%]
-    gh[GitHub Actions<br>build-whisper.yml] -. bygger whisper.cpp Vulkan .-> manifest
+    gh[GitHub Actions<br>build-whisper.yml] -. bygger whisper.cpp CPU + Vulkan .-> manifest
 ```
 
 | Modul | Ansvar |
@@ -26,6 +26,6 @@ Internet används bara av `downloads.py`, och bara när användaren kör `models
 
 ```
 %LOCALAPPDATA%\Moteinspelaren\
-  bin\       whisper-cpu, whisper-vulkan, llama-cpu, llama-vulkan
+  bin\       whisper-v1.9.6-b2-cpu, whisper-v1.9.6-b2-vulkan, llama-b13492-cpu, llama-b13492-vulkan
   modeller\  KB-Whisper och Silero VAD
 ```

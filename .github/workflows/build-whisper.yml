@@ -1,8 +1,9 @@
-# Builds whisper.cpp with Vulkan for Windows x64 from the official source,
-# because whisper.cpp publishes no Vulkan build for Windows.
+# Builds whisper.cpp for Windows x64 from the official source, twice from the same
+# commit: a CPU build and a Vulkan build. whisper.cpp publishes no Vulkan build for
+# Windows, and building both ourselves keeps the two versions identical.
 # Run it by hand (Actions -> Build whisper.cpp -> Run workflow). It publishes a
-# release with the zip and its SHA-256; copy both into src/moteinspelaren/manifest.toml.
-name: Build whisper.cpp (Vulkan)
+# release with both zips and their SHA-256; copy them into src/moteinspelaren/manifest.toml.
+name: Build whisper.cpp
 
 on:
   workflow_dispatch:
@@ -12,7 +13,12 @@ permissions:
 
 env:
   WHISPER_VERSION: v1.9.6
+  # Commit of the v1.9.6 tag. Pinned because a tag can be moved.
+  WHISPER_COMMIT: 96ec4d9823e9d0211944172da35f9f29134af990
   VULKAN_VERSION: 1.4.357.0
+  # Same flags as whisper.cpp's own release: no CPU-specific code at build time,
+  # all CPU variants as separate DLLs picked at runtime, so old CPUs work too.
+  CPU_FLAGS: -DGGML_NATIVE=OFF -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON
 
 jobs:
   build:
@@ -22,7 +28,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: ggml-org/whisper.cpp
-          ref: ${{ env.WHISPER_VERSION }}
+          ref: ${{ env.WHISPER_COMMIT }}
 
       - name: Install Vulkan SDK
         run: |
@@ -30,24 +36,32 @@ jobs:
           & "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" --accept-licenses --default-answer --confirm-command install
           Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\${env:VULKAN_VERSION}"
 
-      - name: Build
+      - name: Build CPU
         run: |
-          cmake -B build -DGGML_VULKAN=ON -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --config Release -j
+          cmake -B build-cpu $env:CPU_FLAGS.Split(' ') -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-cpu --config Release -j
+
+      - name: Build Vulkan
+        run: |
+          cmake -B build-vulkan $env:CPU_FLAGS.Split(' ') -DGGML_VULKAN=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-vulkan --config Release -j
 
       - name: Package
         run: |
-          Compress-Archive -Path build/bin/Release/* -DestinationPath whisper-vulkan-x64.zip
-          (Get-FileHash whisper-vulkan-x64.zip -Algorithm SHA256).Hash.ToLower() | Tee-Object sha256.txt
-          (Get-Item whisper-vulkan-x64.zip).Length | Tee-Object size.txt
+          foreach ($kind in "cpu", "vulkan") {
+            $zip = "whisper-$kind-x64.zip"
+            Compress-Archive -Path "build-$kind/bin/Release/*" -DestinationPath $zip
+            $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+            "$zip sha256=$sha size=$((Get-Item $zip).Length)" | Tee-Object -Append checksums.txt
+          }
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $sha = Get-Content sha256.txt
-          $size = Get-Content size.txt
-          gh release create "whisper-${env:WHISPER_VERSION}" whisper-vulkan-x64.zip `
+          $tag = "whisper-${env:WHISPER_VERSION}-b${{ github.run_number }}"
+          $notes = "Built from ggml-org/whisper.cpp ${env:WHISPER_VERSION} (commit ${env:WHISPER_COMMIT}) with Vulkan SDK ${env:VULKAN_VERSION}.`n`n" + (Get-Content checksums.txt -Raw)
+          gh release create $tag whisper-cpu-x64.zip whisper-vulkan-x64.zip `
             --repo "${{ github.repository }}" `
-            --title "whisper.cpp ${env:WHISPER_VERSION} (Vulkan, Windows x64)" `
-            --notes "Built from ggml-org/whisper.cpp ${env:WHISPER_VERSION} with Vulkan SDK ${env:VULKAN_VERSION}. sha256: $sha, size: $size bytes."
+            --title "whisper.cpp ${env:WHISPER_VERSION} (CPU + Vulkan, Windows x64), build ${{ github.run_number }}" `
+            --notes $notes
