@@ -36,4 +36,4 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-19 | WAV-huvudet skrivs om var 10:e sekund (egen `Track` i stället för modulen `wave`) | `wave` skriver längden först vid stängning, så en krasch gav en fil som såg tom ut |
 | 2026-12-19 | Misslyckas starten tas mötesmappen bort med `rmdir`, och bara om den saknar ljud | Ingen tom mapp blir kvar. `rmdir` vägrar om något annat än meta.json finns, så ljud raderas aldrig här |
 | 2026-12-19 | Namn på ljudenheter skrivs inte ut vid byte | En enhet kan heta t.ex. "Annas AirPods", och appen får aldrig visa namn i loggar eller fel |
-| 2026-12-19 | numpy behålls (väntar på Georges ok) trots att hjulet innehåller libgfortran (GPL med GCC Runtime Library Exception) | Undantaget tillåter användning i program med vilken licens som helst. Står i THIRD_PARTY_LICENSES |
+| 2026-12-19 | numpy godkänns av George trots att hjulet innehåller libgfortran (GPL med GCC Runtime Library Exception) | Undantaget tillåter användning i program med vilken licens som helst. Står i THIRD_PARTY_LICENSES |
