@@ -19,6 +19,18 @@ KB-Whisper small and large (ggml), KBLab, National Library of Sweden
 Silero VAD v6.2.0 (ggml conversion for whisper.cpp)
   License: MIT. Source: https://huggingface.co/ggml-org/whisper-vad
 
+Python packages
+---------------
+numpy
+  License: BSD-3-Clause. Source: https://numpy.org
+  The Windows wheel bundles OpenBLAS (BSD-3-Clause) and libgfortran/libquadmath
+  (GPL-3.0 with the GCC Runtime Library Exception, which permits use in programs
+  under any license).
+comtypes
+  License: MIT. Source: https://github.com/enthought/comtypes
+PyAudioWPatch (bundles PortAudio, MIT)
+  License: Apache-2.0. Source: https://github.com/s0d3s/PyAudioWPatch
+
 Development tools (not shipped)
 -------------------------------
 pytest (MIT), ruff (MIT), uv (MIT/Apache-2.0)

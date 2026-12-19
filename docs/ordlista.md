@@ -11,5 +11,12 @@ Svenska begrepp i appen och planen, och vad de heter i koden.
 | Datamapp | `paths.data_dir()` | `%LOCALAPPDATA%\Moteinspelaren` |
 | Modeller | `paths.models_dir()` | Mappen `modeller` |
 | Program | `paths.bin_dir()` | Mappen `bin` (whisper.cpp, llama.cpp) |
-| Möte | `meeting` | Kommer i fas 2 |
-| Spår | `track` | Kommer i fas 2: mikrofon eller datorljud |
+| Möte, mötesmapp | `meetings.new_meeting()` | En mapp per möte under `moten\` |
+| Läge (samtal, fysiskt) | `mode` | Samtal = mikrofon + datorljud, fysiskt = bara mikrofon |
+| Spår | `Track` (`mic`, `system`) | `mic.wav` och `system.wav` |
+| Standardenhet | `devices.default_device_ids()` | Den mikrofon och de högtalare som är valda i Windows |
+| Ljudkälla | `Source` | En öppen ljudström från en enhet |
+| Datorljud | `system`, WASAPI-loopback | Det som datorn spelar upp, t.ex. de andra i samtalet |
+| Inspelare | `Recorder` | Startar, pausar och stoppar en inspelning |
+| Paus, känslig punkt | `pause(sensitive=…)`, `pauser` i meta.json | Tid som inte spelas in |
+| Inspelningsklocka | `Recorder.elapsed_s` | Inspelad tid utan pauser. Spåren följer den |

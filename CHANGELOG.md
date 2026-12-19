@@ -1,5 +1,21 @@
 # Ändringslogg
 
+## [Opublicerad] – fas 2: Inspelning
+
+- Kommandot `record` spelar in i läget Samtal (mikrofon + datorljud via WASAPI-loopback) eller Fysiskt möte (bara mikrofon), som 16 kHz mono WAV.
+- Båda spåren följer samma klocka och hålls i synk: tystnad fyller luckor och drift mellan ljudkort rättas.
+- Paus och Känslig punkt (P och K) sparas i `meta.json`. Ljud under en paus sparas aldrig.
+- Byte av ljudenhet mitt i mötet upptäcks inom 1 s och inspelningen fortsätter. Går den nya enheten inte att öppna direkt försöker appen igen varje sekund.
+- Ljudfilerna går att läsa även om appen eller datorn kraschar: längden i filhuvudet uppdateras var 10:e sekund.
+- Fel med ljudenheten avslutar inspelningen ordentligt och visas på svenska. Saknas mikrofon eller högtalare sägs det tydligt.
+- K under en paus markerar pausen som känslig punkt.
+- Namn på ljudenheter skrivs inte ut, eftersom de kan innehålla en persons namn.
+- `scripts/synk.py` mäter hur väl spåren ligger i synk.
+- Nya beroenden: numpy (BSD), PyAudioWPatch (Apache-2.0) och comtypes (MIT).
+- Test 3: byte av ljudenhet via Windows upptäcks och inspelningen fortsätter från den nya enheten.
+- I läget Samtal visas ett tips om att ställa samtalsappens ljudutgång på Standard, eftersom appen bara hör Windows standardenhet.
+- Rättat efter test 3: byte av ljudenhet upptäcks nu via Windows eget ljud-API (`devices.py`), eftersom PortAudio inte läser om enhetslistan medan en inspelning pågår.
+
 ## [Opublicerad] – fas 1: Grund
 
 - Projektet uppsatt med uv, ruff och pytest.

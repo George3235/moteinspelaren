@@ -1,6 +1,6 @@
 # Arkitektur
 
-Läget efter fas 1. Filen uppdateras i varje fas.
+Läget efter fas 2. Filen uppdateras i varje fas.
 
 ```mermaid
 flowchart LR
@@ -9,6 +9,11 @@ flowchart LR
     cli --> downloads[downloads.py<br>nedladdning + SHA-256]
     downloads --> manifest[(manifest.toml)]
     downloads --> paths[paths.py<br>%LOCALAPPDATA%]
+    cli --> recording[recording.py<br>Recorder, Source, Track]
+    recording --> audio[audio.py<br>16 kHz mono, synk]
+    recording --> devices[devices.py<br>Windows standardenheter]
+    recording --> meetings[meetings.py<br>mötesmapp + meta.json]
+    meetings --> paths
     gh[GitHub Actions<br>build-whisper.yml] -. bygger whisper.cpp CPU + Vulkan .-> manifest
 ```
 
@@ -18,6 +23,10 @@ flowchart LR
 | `hardware.py` | Mäter RAM (`GlobalMemoryStatusEx`) och grafikkort (Windows-registret). |
 | `tiers.py` | Nivåerna och regeln som föreslår en nivå. |
 | `downloads.py` | Läser `manifest.toml`, laddar ner, fortsätter avbrutna nedladdningar, kontrollerar SHA-256 och packar upp zip. |
+| `recording.py` | Öppnar mikrofon och datorljud (WASAPI-loopback) med PyAudioWPatch, skriver WAV-spåren, hanterar paus och byte av ljudenhet. `PyAudioBackend` byts mot en påhittad i testerna. |
+| `devices.py` | Frågar Windows (MMDevice via comtypes) vilka ljudenheter som är standard, så att ett byte märks mitt i en inspelning. |
+| `audio.py` | Rena funktioner: omvandling till 16 kHz mono, synk mot inspelningsklockan, nivåmätare. |
+| `meetings.py` | Skapar mötesmappen och läser och skriver `meta.json` (säker skrivning via temporär fil). |
 | `paths.py` | Var data ligger. `MOTEINSPELAREN_HOME` ändrar platsen i tester. |
 
 Internet används bara av `downloads.py`, och bara när användaren kör `models download`.
@@ -28,4 +37,14 @@ Internet används bara av `downloads.py`, och bara när användaren kör `models
 %LOCALAPPDATA%\Moteinspelaren\
   bin\       whisper-v1.9.6-b2-cpu, whisper-v1.9.6-b2-vulkan, llama-b13492-cpu, llama-b13492-vulkan
   modeller\  KB-Whisper och Silero VAD
+  moten\
+    2026-12-19_1830\  mic.wav, system.wav, meta.json
 ```
+
+## Om något går fel
+
+En ljudenhet som försvinner mitt i mötet gör att inspelaren försöker öppna standardenheten igen varje sekund. Under tiden fylls spåren med tystnad. `Recorder.stop()` stänger alltid filerna, och `Track` skriver om WAV-huvudet var 10:e sekund, så en krasch kostar högst de sista 10 sekunderna. Fel som användaren kan åtgärda (ingen mikrofon) är `RecordingError` med text på svenska.
+
+## Hur spåren hålls i synk
+
+Ljudkällornas callback-trådar lägger bara data i en kö. Var 100:e ms flyttar `Recorder.tick()` datan till spåren. `audio.fit_to_clock` ser till att varje spår slutar högst 50 ms från inspelningsklockan: ligger spåret efter fylls det på med tystnad, ligger det före kastas det nyaste. Därför ligger de två spåren alltid inom 0,1 s från varandra, även när ljudkortens klockor driver isär eller en enhet byts.

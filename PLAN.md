@@ -81,7 +81,7 @@ Appen skrivs i Python, men de tunga AI-delarna är färdiga program som appen an
   moteinspelaren.db        SQLite: möten, sökindex (FTS5), inställningar, raderingslogg
   moten\<mötes-id>\
     meta.json              datum, läge, mall, närvaro, status per steg, raderingsdatum
-    mic.flac, system.flac  ljud (16 kHz mono), raderas när alla steg lyckats
+    mic.wav, system.wav    ljud (16 kHz mono WAV), raderas när alla steg lyckats
     transkript.json        raderas efter 15 dagar
     anteckningar.md        raderas efter 15 dagar
     sammanfattning.md      sparas
@@ -207,7 +207,7 @@ I korthet: {3–5 meningar}
 
 | Vad | När | Detalj |
 | --- | --- | --- |
-| Ljud (mic.flac, system.flac) | Direkt när **alla** steg har lyckats: transkript, talare och båda dokumenten | Misslyckas något steg ligger ljudet kvar så att bearbetningen kan försöka igen. Mötet visar då "Ljudet raderas när bearbetningen lyckats." |
+| Ljud (mic.wav, system.wav) | Direkt när **alla** steg har lyckats: transkript, talare och båda dokumenten | Misslyckas något steg ligger ljudet kvar så att bearbetningen kan försöka igen. Mötet visar då "Ljudet raderas när bearbetningen lyckats." |
 | Mötesanteckningar och transkript | 15 dagar efter mötet | Går inte att förlänga. Nedräkningen ("Raderas om 9 dagar") syns på mötet och ett Windows-meddelande visas 3 dagar innan. Sökindexet för transkriptet raderas samtidigt. |
 | Sammanfattning | Sparas | Tidsstämplarna blir vanlig text när transkriptet är raderat. |
 | Hela mötet | När användaren trycker **Radera möte** | Tar bort ljud, transkript, dokument och sökindex direkt. |
@@ -282,7 +282,7 @@ Skills som används och när står i CLAUDE.md. I korthet: Matt Pococks skills (
 
 1. **Grund**: repo, uv, src-layout, ruff, pytest, MIT-licens, `THIRD_PARTY_LICENSES`, Dependabot, en skiss av README och README.en, och de första versionerna av `docs/arkitektur.md`, `docs/beslut.md`, `docs/ordlista.md` och `CHANGELOG.md`. Kommandoradsverktyget får kommandona `record`, `transcribe`, `diarize`, `summarize`, `export`, `hardware` och `models` (tomma än så länge). Maskinvarukontrollen mäter RAM och grafikminne och föreslår en nivå. GitHub Actions bygger whisper.cpp (Vulkan och CPU) från officiell källkod och publicerar den som en Release. Ett nedladdningsskript hämtar filerna för vald nivå (KB-Whisper, Silero VAD, whisper.cpp, llama.cpp) och kontrollerar varje fil mot en kontrollsumma.
    - Klart när: `uv run moteinspelaren --help` fungerar, `moteinspelaren hardware` föreslår rätt nivå, och whisper.cpp transkriberar en svensk testfil både med Vulkan på grafikkortet och på processorn, med mätt tid för båda.
-2. **Inspelning**: lägena Samtal (mikrofon och datorljud som två spår) och Fysiskt möte (bara mikrofon). 16 kHz mono, sparat som FLAC i en mapp per möte. Start, paus, Känslig punkt och stopp. Automatisk omstart av strömmen när ljudenheten byts.
+2. **Inspelning**: lägena Samtal (mikrofon och datorljud som två spår) och Fysiskt möte (bara mikrofon). 16 kHz mono, sparat som WAV i en mapp per möte (Q55: ljudet raderas ändå efter bearbetningen, och FLAC-biblioteket soundfile är LGPL). Start, paus, Känslig punkt och stopp. Automatisk omstart av strömmen när ljudenheten byts.
    - Klart när: ett 10 minuter långt WhatsApp-samtal spelas in, båda spåren hörs, de är i synk inom 0,1 s, appen använder under 5 % av processorn, ett byte av hörlurar mitt i tappar högst 2 s ljud, och ett fysiskt möte spelas in i det andra läget.
 3. **Transkribering**: whisper.cpp med KB-Whisper och VAD på varje spår. Ordlistan och styrelselistan skickas som startprompt. Ett filter tar bort kända påhittade fraser ("Tack för att ni tittade" o.d.), och ekofiltret tar bort dubbla mikrofonrader. Resultatet blir JSON med tidsstämplar, och spåren slås ihop i tidsordning.
    - Klart när: ett 60 minuter långt möte transkriberas på varje nivå med mätt tid, felprocenten (WER) är mätt på 5 minuter som rättats för hand (KB-Whisper small q5_0, large q5_0 och large full), och ekofiltret är testat på en inspelning gjord med högtalare.
@@ -345,6 +345,8 @@ Den största risken är ljudet, inte AI:n. Dåligt eller dubbelt ljud ger dålig
 | Risk | Åtgärd |
 | --- | --- |
 | Eko: med högtalare hör mikrofonen även de andra, så deras repliker hamnar två gånger | Hörlurstips vid start och ekofiltret i fas 3. |
+| Samtalsappen (t.ex. Discord) skickar ljudet till en annan enhet än Windows standardenhet, så datorljudet blir tyst | Appen följer Windows standardenhet och visar ett tips om att sätta samtalsappens utgång på Standard (beslut 2026-12-19). Test 3 (byte via Windows) godkänt 2026-12-19 |
+| WhatsApp använder Windows kommunikationsenhet i stället för standardenheten, så fel ljud spelas in | Testas vid första riktiga samtalet. Behövs det spelar appen in från kommunikationsenheten |
 | Hörlurarna byts mitt i mötet och inspelningen tappar ljudet | Appen märker bytet och startar om inspelningsströmmen automatiskt. |
 | Whisper hittar på text i tysta partier | VAD före transkribering plus ett filter för kända påhittade fraser. |
 | Långsam bearbetning på svaga datorer | Nivån Lätt med mindre modeller, bakgrundsbearbetning och sparpunkter. |
