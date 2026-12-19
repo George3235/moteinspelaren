@@ -13,8 +13,8 @@
 # a fresh folder instead of being unpacked over the old one.
 id = "whisper-cpu"
 url = "https://github.com/George3235/moteinspelaren/releases/download/whisper-v1.9.6-b2/whisper-cpu-x64.zip"
-sha256 = ""
-size = 0
+sha256 = "83b3c99088173c8daff8b4f05622a0fe0d2516db2efb16c5fb603de06e0a6cc2"
+size = 6263770
 path = "bin/whisper-v1.9.6-b2-cpu.zip"
 tiers = ["latt", "mellan", "stark"]
 license = "MIT"
@@ -22,8 +22,8 @@ license = "MIT"
 [[file]]
 id = "whisper-vulkan"
 url = "https://github.com/George3235/moteinspelaren/releases/download/whisper-v1.9.6-b2/whisper-vulkan-x64.zip"
-sha256 = ""
-size = 0
+sha256 = "c912ef89e658d7e5e6e8df1308a2fb699f5a4e87db6d583bf322c1f9f33b4fb4"
+size = 19185433
 path = "bin/whisper-v1.9.6-b2-vulkan.zip"
 tiers = ["latt", "mellan", "stark"]
 license = "MIT"

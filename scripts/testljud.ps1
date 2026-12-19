@@ -1,5 +1,7 @@
-# Creates the Swedish test audio used for the measurements in README.md, with the
+﻿# Creates the Swedish test audio used for the measurements in README.md, with the
 # built-in Windows voice "Bengt" (sv-SE). No internet needed, nobody's real voice.
+# Saved as UTF-8 with BOM: Windows PowerShell 5.1 reads files without BOM as ANSI
+# and would speak å, ä and ö as garbage.
 # Usage: powershell -File scripts\testljud.ps1 [-Out testljud.wav]
 # If the voice is missing: Settings > Time & language > Speech > Add voices > Svenska.
 param([string]$Out = "testljud.wav")
