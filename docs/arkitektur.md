@@ -1,6 +1,6 @@
 # Arkitektur
 
-Läget efter fas 4. Filen uppdateras i varje fas.
+Läget efter fas 5. Filen uppdateras i varje fas.
 
 ```mermaid
 flowchart LR
@@ -16,6 +16,13 @@ flowchart LR
     cli --> diarize[diarize.py<br>sherpa-onnx per spår]
     diarize --> transcribe
     diarize --> downloads
+    cli --> pipeline[pipeline.py<br>hela kedjan, radera ljud]
+    pipeline --> transcribe
+    pipeline --> diarize
+    pipeline --> summarize[summarize.py<br>underlag + kontroller]
+    pipeline --> templates[templates.py<br>mallar, två dokument]
+    summarize --> llm[llm.py<br>llama-server 127.0.0.1]
+    cli --> retention[retention.py<br>15-dagarsradering]
     recording --> audio[audio.py<br>16 kHz mono, synk]
     recording --> devices[devices.py<br>Windows standardenheter]
     recording --> meetings[meetings.py<br>mötesmapp + meta.json]
@@ -33,6 +40,11 @@ flowchart LR
 | `devices.py` | Frågar Windows (MMDevice via comtypes) vilka ljudenheter som är standard, så att ett byte märks mitt i en inspelning. |
 | `transcribe.py` | Kör `whisper-cli.exe` på varje spår (Vulkan först, CPU som reserv), läser dess JSON, filtrerar, slår ihop i tidsordning och sparar `transkript.json`. Whispers egen JSON raderas direkt, så transkriptet bara finns på ett ställe. stdout från whisper (som innehåller texten) kastas. |
 | `diarize.py` | Kör sherpa-onnx (pyannote segmentation + CAM++-röstavtryck) på varje spår och ger varje replik den talare som hörs mest under repliken. En enda röst på mikrofonen i Samtal blir "Du". Döper om talare: namnen sparas som `"namn": {"Talare 1": "Anna Ek"}` i `transkript.json`, så etiketten på varje replik ändras aldrig. |
+| `pipeline.py` | Kör de steg som inte är klara (transkribering, talare, dokument), skriver dokumenten och raderar ljudet först när alla steg är klara. Fyller i datum, längd, deltagare och frånvarande. |
+| `summarize.py` | Delar transkriptet i bitar på cirka 10 minuter, ber språkmodellen om punkter, beslut och att göra som JSON enligt ett schema, kontrollerar namn, datum och tider och sparar `underlag.json`. Sist en kort sammanfattning av alla punkter. |
+| `llm.py` | Startar `llama-server` på 127.0.0.1 med slumpad port och nyckel (Vulkan först, CPU som reserv), ställer frågor och stänger servern. |
+| `templates.py` | Läser mallar (TOML) och fyller i `anteckningar.md` och `sammanfattning.md`. |
+| `retention.py` | Raderar transkript, anteckningar och underlag 15 dagar efter mötet och skriver det i `loggar\radering.log`. Körs vid varje kommando. |
 | `filters.py` | Rena funktioner: tar bort kända påhittade rader och ekorader på mikrofonen. |
 | `audio.py` | Rena funktioner: omvandling till 16 kHz mono, synk mot inspelningsklockan, nivåmätare. |
 | `meetings.py` | Skapar mötesmappen och läser och skriver `meta.json` (säker skrivning via temporär fil). |
@@ -49,9 +61,13 @@ Internet används bara av `downloads.py`, och bara när användaren kör `models
   bin\       whisper-v1.9.6-b2-cpu, whisper-v1.9.6-b2-vulkan, llama-b13492-cpu, llama-b13492-vulkan
   modeller\  KB-Whisper, Silero VAD, pyannote segmentation och CAM++
   moten\
-    2026-12-19_1830\  mic.wav, system.wav, meta.json, transkript.json
-  loggar\    moteinspelaren.log (bara tekniska händelser)
-  styrelse.txt, ordlista.txt   valfria, ett namn eller ord per rad (för fas 5)
+    2026-12-19_1830\  mic.wav, system.wav (raderas när alla steg lyckats), meta.json,
+                      transkript.json, underlag.json, anteckningar.md (raderas efter 15 dagar),
+                      sammanfattning.md (sparas), dagordning.txt (valfri)
+  mallar\    egna mallar (*.toml)
+  loggar\    moteinspelaren.log (bara tekniska händelser), radering.log (datum och filtyp)
+  styrelse.txt, ordlista.txt   valfria, ett namn eller ord per rad
+  installningar.toml           valfri, organisation = "Föreningens namn"
 ```
 
 ## Om något går fel

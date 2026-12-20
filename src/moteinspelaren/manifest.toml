@@ -2,7 +2,6 @@
 # against its SHA-256 before use. `path` is relative to the data folder.
 # `tiers` says which performance tiers need the file. Zip files are unpacked
 # into a folder with the same name (without .zip).
-# Language models are added in phase 5.
 
 # --- Programs ---------------------------------------------------------------
 
@@ -104,4 +103,26 @@ sha256 = "b66f2dda369a88f6c03fe37326d7cc37aa216f6f34e6fc1be686e497ba9c2f39"
 size = 3095033483
 path = "modeller/kb-whisper-large.bin"
 tiers = ["stark"]
+license = "Apache-2.0"
+
+# --- Language models (write the documents) -----------------------------------
+# Chosen in phase 5 on a test meeting with an answer key (docs/beslut.md).
+# Ministral-3-14B did not fit 12 GB of graphics memory well, so Stark uses 8B too.
+
+[[file]]
+id = "qwen3.5-4b"
+url = "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf"
+sha256 = "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+size = 2740937888
+path = "modeller/Qwen3.5-4B-Q4_K_M.gguf"
+tiers = ["latt"]
+license = "Apache-2.0"
+
+[[file]]
+id = "ministral-3-8b"
+url = "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF/resolve/0102285ad796bd99af90f58de616092e5630e970/Ministral-3-8B-Instruct-2512-Q4_K_M.gguf"
+sha256 = "33e7a72cf5e6e2cfc2f2847075acc013d68bba023e35310cef86b5cf8fdca761"
+size = 5198911904
+path = "modeller/Ministral-3-8B-Instruct-2512-Q4_K_M.gguf"
+tiers = ["mellan", "stark"]
 license = "Apache-2.0"

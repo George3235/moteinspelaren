@@ -2,7 +2,7 @@
 
 Spelar in föreningens styrelsemöten och skriver svenska mötesanteckningar, en sammanfattning och att-göra-listor. Allt körs på din egen dator. Inget ljud och ingen text lämnar den.
 
-> **Status:** under utveckling, fas 4 av 7. Appen kan spela in, skriva ut vad som sades och visa vem som sa det, men ännu inte skriva anteckningar. Se [PLAN.md](PLAN.md).
+> **Status:** under utveckling, fas 5 av 7. Appen kan spela in, skriva ut vad som sades, visa vem som sa det och skriva mötesanteckningar och en sammanfattning. Det grafiska gränssnittet kommer i fas 6. Se [PLAN.md](PLAN.md).
 
 ## Varför
 
@@ -28,7 +28,10 @@ Spela in ett möte (tryck P för paus, K för känslig punkt, S för stopp):
 ```powershell
 uv run moteinspelaren record              # samtal: mikrofon + datorljud
 uv run moteinspelaren record --lage fysiskt   # fysiskt möte: bara mikrofon
+uv run moteinspelaren record --antal 3        # om du vet hur många som är med, du själv inräknad
 ```
+
+Låt alla säga sitt namn i början av mötet: "Hej, det här är Anna" eller "Jag heter Bertil". Då får de talarna namnet automatiskt. Appen visar efteråt vilka namn den hittade, och du kan rätta dem med `rename`. `--antal` gör att bakgrundsljud inte blir egna talare.
 
 I läget Samtal spelar appen in det som Windows standardenhet spelar upp. Ställ därför ljudutgången i samtalsappen (Discord, WhatsApp, Messenger) på **Standard**, och byt hörlurar eller högtalare via högtalarikonen i Windows. Väljer du en annan utgång inne i samtalsappen hör inte Mötesinspelaren de andra.
 
@@ -41,7 +44,7 @@ uv run moteinspelaren transcribe
 uv run moteinspelaren transcribe 2026-12-19_1830 --niva mellan --cpu
 ```
 
-Texten sparas som `transkript.json` i mötesmappen. Whisper skriver ordagrant det som sägs och får ingen ordlista, så namn kan bli felstavade i transkriptet. Namnen rättas senare av språkmodellen (fas 5) med hjälp av `styrelse.txt` och `ordlista.txt` i `%LOCALAPPDATA%\Moteinspelaren`, ett namn eller ord per rad (gärna med förklaring: `käka = äta`).
+Texten sparas som `transkript.json` i mötesmappen. Whisper skriver ordagrant det som sägs och får ingen ordlista, så namn kan bli felstavade i transkriptet. Namnen rättas av språkmodellen när dokumenten skrivs, med hjälp av `styrelse.txt` och `ordlista.txt` i `%LOCALAPPDATA%\Moteinspelaren`, ett namn eller ord per rad (gärna med förklaring: `käka = äta`).
 
 Dela sedan upp texten per talare och ge talarna namn:
 
@@ -54,15 +57,35 @@ uv run moteinspelaren rename "Talare 2" "Anna Ek"
 
 Varje replik får en talare. I läget Samtal heter du själv "Du" om bara en röst hörs i mikrofonen; alla andra blir "Talare 1, 2 …". Om du vet hur många som var med kan du ange det med `--antal`, annars räknar programmet ut det. Samma person kan ibland delas upp i två talare; ge då båda samma namn. Namnen sparas i `transkript.json` och gäller i hela transkriptet.
 
+Skriv mötesanteckningar och sammanfattning:
+
+```powershell
+uv run moteinspelaren summarize                    # senaste mötet med transkript
+uv run moteinspelaren summarize --narvarande "Anna Ek, Bertil Holm"
+uv run moteinspelaren process                      # alla steg som inte är klara
+```
+
+`summarize` skriver `anteckningar.md` och `sammanfattning.md` i mötesmappen. `process` gör transkribering, talare och dokument i tur och ordning, och raderar ljudet när alla steg har lyckats. `record` kör `process` automatiskt när du trycker S. Misslyckas ett steg finns ljudet kvar, och du kan köra `process` igen.
+
+Språkmodellen får aldrig hitta på namn eller datum. Ett namn som inte sades och inte står i `styrelse.txt`, eller ett datum som inte sades, blir "ej angivet". Varje beslut och att-göra har en tidsstämpel, så du kan kontrollera det i transkriptet. Båda dokumenten märks "AI-genererat utkast – granska innan justering".
+
+Valfria filer:
+
+- `dagordning.txt` i mötesmappen: en punkt per rad. Anteckningarna följer då dagordningen.
+- `installningar.toml` i `%LOCALAPPDATA%\Moteinspelaren`: `organisation = "Föreningens namn"`.
+- Egna mallar: `%LOCALAPPDATA%\Moteinspelaren\mallar\<namn>.toml`, välj med `--mall <namn>`. Kopiera standardmallen `src\moteinspelaren\mallar\styrelsemote.toml` som utgångspunkt.
+
+Utan `--narvarande` blir Deltagare de som talade och fick namn, och Frånvarande "ej angivet". Transkript, anteckningar och underlag raderas 15 dagar efter mötet; sammanfattningen sparas.
+
 `hardware` visar datorns minne och föreslår en nivå. `models download` hämtar de program och modeller som nivån behöver till `%LOCALAPPDATA%\Moteinspelaren` och kontrollerar varje fil med SHA-256.
 
-| Nivå | Dator | Tal till text | Nedladdning |
-| --- | --- | --- | --- |
-| Lätt | 8 GB RAM, inget grafikkort | KB-Whisper small (q5_0) | ca 0,25 GB |
-| Mellan | 16 GB RAM eller 6–8 GB grafikminne | KB-Whisper large (q5_0) | ca 1,2 GB |
-| Stark | 10 GB grafikminne eller mer | KB-Whisper large | ca 3,2 GB |
+| Nivå | Dator | Tal till text | Språkmodell | Nedladdning |
+| --- | --- | --- | --- | --- |
+| Lätt | 8 GB RAM, inget grafikkort | KB-Whisper small (q5_0) | Qwen3.5-4B | ca 3 GB |
+| Mellan | 16 GB RAM eller 6–8 GB grafikminne | KB-Whisper large (q5_0) | Ministral-3-8B | ca 6,3 GB |
+| Stark | 10 GB grafikminne eller mer | KB-Whisper large | Ministral-3-8B | ca 8,4 GB |
 
-Språkmodellerna som skriver dokumenten kommer i fas 5 och gör nedladdningen större.
+Bland annat Ministral-3-14B testades för Stark, men den fick inte plats i 12 GB grafikminne och blev för långsam.
 
 Tester:
 
@@ -92,6 +115,9 @@ uv run ruff check .
 | Samma debatt som samtal (en ledamot på mikrofonen, övriga på datorljudet) | AMD Ryzen, CPU | 4 min 53 s. 99,7 % rätt. Ledamoten på mikrofonen blev "Du" |
 | Inspelning, läget Samtal, 25 s | AMD Ryzen, Razer-headset | 0,19 % av processorn. Spåren 24,81 s och 24,80 s. Uppspelat tal hittas av whisper på rätt sekund |
 | Nedladdning av nivån Stark, fortsatt efter avbrott vid 1,8 av 3,1 GB | | 39 s |
+| Dokument från ett påhittat styrelsemöte på 11 min med facit (4 beslut, 5 att göra, slang), Qwen3.5-4B | RX 7700 XT (Vulkan) / CPU | 4/4 beslut, 5/5 att göra, inga påhittade namn. 33 s / 2 min 54 s |
+| Samma, Ministral-3-8B | RX 7700 XT (Vulkan) / CPU | 4/4 beslut, 5/5 att göra, inga påhittade namn, ingen slang kvar på grafikkortet. 62 s / 5 min 15 s. På CPU räknades ett uppskjutet förslag som beslut |
+| Hela kedjan med `process --niva stark`: samma möte uppläst av Windows-rösten (7 min, fysiskt möte) | RX 7700 XT (Vulkan) | 2 min 3 s från ljud till dokument. Alla beslut och datum rätt. Ljudet raderat efter sista steget |
 
 whisper.cpp v1.9.6, eget bygge b2. Testljudet är en svensk mening på 18,8 s, inläst av Windows-rösten Bengt, och skapas med `powershell -File scripts\testljud.ps1`. Tiderna inkluderar att modellen laddas, vilket dominerar på så kort ljud. Mätningar på riktiga möten på en timme kommer i fas 3.
 

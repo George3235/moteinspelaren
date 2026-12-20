@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 
 STEP = "transkribering"
 TRANSCRIPT = "transkript.json"
+LATER_STEPS = {"talare", "dokument"}  # diarize.STEP, summarize.STEP; they import us
 MODEL_FOR_TIER = {
     Tier.LATT: "kb-whisper-small-q5_0",
     Tier.MELLAN: "kb-whisper-large-q5_0",
@@ -172,6 +173,10 @@ def transcribe_meeting(
         meetings.set_step(folder, STEP, "misslyckades")
         raise
     meetings.set_step(folder, STEP, "klar")
+    meta = meetings.read_meta(folder)
+    for step in LATER_STEPS & meta.get("steg", {}).keys():
+        meta["steg"][step] = "väntar"  # a new transcript has no speakers or documents yet
+    meetings.write_meta(folder, meta)
     return segments
 
 

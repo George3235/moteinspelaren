@@ -16,8 +16,8 @@ def test_hardware_prints_tier(capsys):
 
 
 def test_unbuilt_command_says_which_phase(capsys):
-    assert cli.main(["summarize"]) == 1
-    assert "fas 5" in capsys.readouterr().out
+    assert cli.main(["export"]) == 1
+    assert "fas 6" in capsys.readouterr().out
 
 
 def test_models_list_does_not_download(tmp_path, monkeypatch, capsys):

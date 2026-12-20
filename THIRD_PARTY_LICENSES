@@ -24,6 +24,11 @@ pyannote segmentation 3.0 (CNRS), ONNX conversion by sherpa-onnx
 3D-Speaker CAM++ speaker embedding, VoxCeleb (Alibaba DAMO Academy)
   License: Apache-2.0. Source: https://github.com/modelscope/3D-Speaker
   (ONNX file from https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models)
+Qwen3.5-4B (Alibaba Qwen team), GGUF Q4_K_M by Unsloth
+  License: Apache-2.0. Source: https://huggingface.co/Qwen/Qwen3.5-4B
+  (file: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF)
+Ministral-3-8B-Instruct-2512 (Mistral AI), GGUF Q4_K_M
+  License: Apache-2.0. Source: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF
 
 Python packages
 ---------------

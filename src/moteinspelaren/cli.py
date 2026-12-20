@@ -7,14 +7,34 @@ import os
 import sys
 import time
 
-from moteinspelaren import __version__, diarize, downloads, hardware, meetings, paths, transcribe
+from moteinspelaren import (
+    __version__,
+    diarize,
+    downloads,
+    hardware,
+    llm,
+    meetings,
+    paths,
+    pipeline,
+    retention,
+    summarize,
+    templates,
+    transcribe,
+)
 from moteinspelaren.recording import TICK_S, Recorder, RecordingError
 from moteinspelaren.tiers import GIB, Tier, suggest_tier
 
 # Commands that later phases fill in: name -> (help text, phase).
+TEMPLATE_HELP = "Mallens namn. Standard: styrelsemote."
+USER_ERRORS = (
+    transcribe.TranscribeError,
+    diarize.DiarizeError,
+    summarize.SummarizeError,
+    llm.LlmError,
+    templates.TemplateError,
+)
 MEETING_HELP = "Mötets id, t.ex. 2026-12-19_1830. Standard: senaste."
 NOT_BUILT = {
-    "summarize": ("Skriv mötesanteckningar och sammanfattning.", 5),
     "export": ("Exportera dokumenten.", 6),
 }
 
@@ -45,6 +65,14 @@ def main(argv: list[str] | None = None) -> int:
         default="samtal",
         help="samtal = mikrofon + datorljud (standard), fysiskt = bara mikrofon.",
     )
+    record.add_argument("--mall", help=TEMPLATE_HELP)
+    record.add_argument(
+        "--antal",
+        type=int,
+        choices=range(1, 21),
+        metavar="1-20",
+        help="Hur många som är med i mötet, du själv inräknad.",
+    )
 
     trans = commands.add_parser("transcribe", help="Gör om en inspelning till text.")
     trans.add_argument("mote", nargs="?", help=MEETING_HELP)
@@ -66,22 +94,45 @@ def main(argv: list[str] | None = None) -> int:
     rename.add_argument("nytt", nargs="?", help='T.ex. "Anna Ek". Utelämna för att se förslag.')
     rename.add_argument("--mote", help=MEETING_HELP)
 
+    docs = commands.add_parser("summarize", help="Skriv mötesanteckningar och sammanfattning.")
+    chain = commands.add_parser(
+        "process", help="Kör alla steg som inte är klara och radera ljudet."
+    )
+    for sub in (docs, chain):
+        sub.add_argument("mote", nargs="?", help=MEETING_HELP)
+        sub.add_argument("--mall", help=TEMPLATE_HELP)
+        sub.add_argument(
+            "--niva", choices=[t.value for t in Tier], help="Standard: föreslagen nivå."
+        )
+        sub.add_argument("--cpu", action="store_true", help="Använd inte grafikkortet.")
+        sub.add_argument("--narvarande", help='Vilka som var med, t.ex. "Anna Ek, Bertil".')
+    chain.add_argument("--antal", type=int, choices=range(1, 21), metavar="1-20")
+
     for name, (help_text, _) in NOT_BUILT.items():
         commands.add_parser(name, help=help_text)
 
     args = parser.parse_args(argv)
+    retention.purge_expired()  # the 15-day rule is checked whenever the app is used
     if args.command == "hardware":
         return show_hardware()
     if args.command == "models":
         return models_command(args.action, args.tier)
     if args.command == "record":
-        return record_command(args.lage)
+        _start_log()
+        return record_command(args.lage, args.mall, args.antal)
     if args.command == "transcribe":
         _start_log()
         return transcribe_command(args.mote, args.niva, args.cpu)
     if args.command == "diarize":
         _start_log()
         return diarize_command(args.mote, args.antal)
+    if args.command in ("summarize", "process"):
+        _start_log()
+        present = [n.strip() for n in args.narvarande.split(",")] if args.narvarande else None
+        options = (args.mote, args.mall, args.niva, args.cpu, present)
+        if args.command == "summarize":
+            return summarize_command(*options)
+        return process_command(*options, args.antal)
     if args.command == "rename":
         return rename_command(args.mote, args.gammalt, args.nytt)
     print(f"Inte byggt än (fas {NOT_BUILT[args.command][1]}).")
@@ -144,8 +195,10 @@ def _print_progress(name: str):
 TRACK_LABELS = {"mic": "Mikrofon", "system": "Datorljud"}
 
 
-def record_command(mode: str) -> int:
+def record_command(mode: str, template_name: str | None = None, count: int | None = None) -> int:
     folder = meetings.new_meeting(mode)
+    if count:
+        meetings.write_meta(folder, meetings.read_meta(folder) | {"antal": count})
     recorder = Recorder(folder, mode)
     try:
         recorder.start()
@@ -153,6 +206,7 @@ def record_command(mode: str) -> int:
         print(error if isinstance(error, RecordingError) else DEVICE_ERROR)
         meetings.remove_if_empty(folder)
         return 1
+    print('Tips: låt alla säga sitt namn i början ("Hej, det här är Anna").')
     if mode == "samtal":
         print("Tips: använd hörlurar, annars hamnar de andras röster två gånger.")
         print("Ställ ljudutgången i Discord, WhatsApp eller Messenger på Standard och byt")
@@ -171,7 +225,11 @@ def record_command(mode: str) -> int:
     print(f"\n\nSparat i {folder}")
     print(f"Längd: {_clock(meta['langd_s'])}, pauser: {len(meta['pauser'])}")
     print(f"Processor: {cpu * 100:.1f} % av hela processorn")
-    return 0
+    if meta["langd_s"] < 1:
+        return 0
+    # The chain starts at Stop (PLAN.md); Ctrl+C stops it and the audio stays.
+    print("\nBearbetningen startar. Ctrl+C avbryter; ljudet finns kvar och kan bearbetas senare.")
+    return process_command(folder.name, template_name, None, False, None)
 
 
 DEVICE_ERROR = (
@@ -230,16 +288,12 @@ def diarize_command(meeting_id: str | None, count: int | None) -> int:
     print(f"Delar upp {folder.name} per talare.")
     started = time.monotonic()
     try:
-        lines = diarize.diarize_meeting(folder, count, progress=_print_track_progress)
+        diarize.diarize_meeting(folder, count, progress=_print_track_progress)
     except diarize.DiarizeError as error:
         print(f"\n{error}")
         return 1
     print(f"\n\nKlart på {_clock(time.monotonic() - started)}.")
-    labels = list(dict.fromkeys(line["talare"] for line in lines))
-    for label in labels:
-        print(f"  {label}: {sum(line['talare'] == label for line in lines)} repliker")
-    if labels:
-        print(f'Döp om en talare: moteinspelaren rename "{labels[0]}" "Namn"')
+    _print_speakers(folder)
     return 0
 
 
@@ -267,6 +321,90 @@ def rename_command(meeting_id: str | None, old: str | None, new: str | None) -> 
         suggestions = diarize.board_names(paths.data_dir())
         print("Förslag från styrelse.txt: " + (", ".join(suggestions) or "inga (filen saknas)"))
     return 0
+
+
+def _setup(meeting_id, template_name, tier_value, cpu, having):
+    """The meeting folder, template, tier and GPU choice shared by summarize and process."""
+    folder = meetings.find(meeting_id) if meeting_id else meetings.latest(having)
+    if folder is None:
+        raise transcribe.TranscribeError("Hittade ingen inspelning.")
+    info = hardware.detect()
+    tier = Tier(tier_value) if tier_value else suggest_tier(info.ram_bytes, info.max_vram_bytes)
+    return folder, templates.load(template_name), tier, bool(info.gpus) and not cpu
+
+
+def summarize_command(meeting_id, template_name, tier_value, cpu, present) -> int:
+    try:
+        folder, template, tier, gpu = _setup(
+            meeting_id, template_name, tier_value, cpu, transcribe.TRANSCRIPT
+        )
+        print(f"Skriver dokumenten för {folder.name} med nivån {tier.label}.")
+        started = time.monotonic()
+        pipeline.documents(folder, tier, gpu, template, present, _print_piece_progress)
+    except USER_ERRORS as error:
+        print(f"\n{error}")
+        return 1
+    print(f"\n\nKlart på {_clock(time.monotonic() - started)}.")
+    _print_result(folder)
+    return 0
+
+
+def process_command(meeting_id, template_name, tier_value, cpu, present, count=None) -> int:
+    try:
+        folder, template, tier, gpu = _setup(
+            meeting_id, template_name, tier_value, cpu, "meta.json"
+        )
+        print(f"Bearbetar {folder.name} med nivån {tier.label}.")
+        started = time.monotonic()
+        pipeline.process(
+            folder,
+            tier,
+            gpu,
+            template,
+            present,
+            count,
+            report=lambda text: print(f"\n{text}"),
+            track_progress=_print_track_progress,
+            piece_progress=_print_piece_progress,
+        )
+    except USER_ERRORS as error:
+        print(f"\n{error}")
+        return 1
+    print(f"\n\nKlart på {_clock(time.monotonic() - started)}.")
+    _print_result(folder)
+    return 0
+
+
+def _print_result(folder) -> None:
+    print(f"Mötesanteckningar: {folder / templates.NOTES}")
+    print(f"Sammanfattning:    {folder / templates.SUMMARY}")
+    if not (folder / "mic.wav").exists():
+        print("Ljudet är raderat, eftersom alla steg lyckades.")
+    meta = meetings.read_meta(folder)
+    print(f"Anteckningar och transkript raderas {retention.deletion_date(meta):%Y-%m-%d}.")
+    _print_speakers(folder)
+
+
+def _print_speakers(folder) -> None:
+    """Who was found, named from the introductions or not, and how to fix a name."""
+    data = transcribe.read_transcript(folder)
+    lines = data["segment"]
+    shown = diarize.speakers(data)
+    if not shown:
+        return
+    print("\nTalare:")
+    for label, name in shown.items():
+        count = sum(line.get("talare") == label for line in lines)
+        named = f"{name} ({label})" if name != label else label
+        print(f"  {named}: {count} repliker")
+    unnamed = [label for label, name in shown.items() if name == label and label != diarize.YOU]
+    first = unnamed[0] if unnamed else next(iter(shown))
+    print(f'Rätta eller ge namn: moteinspelaren rename "{first}" "Namn"')
+    print("Kör sedan summarize igen, så kommer namnen med i dokumenten.")
+
+
+def _print_piece_progress(done: int, total: int) -> None:
+    print(f"\rDel {min(done + 1, total)} av {total}   ", end="", flush=True)
 
 
 def _print_track_progress(track: str, percent: int) -> None:

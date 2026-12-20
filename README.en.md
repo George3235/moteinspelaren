@@ -8,7 +8,7 @@ A free Windows app that records Swedish board meetings (calls or in-person) and 
 - **Runs on any PC** with 8 GB RAM. Uses any GPU (AMD, NVIDIA, Intel) through Vulkan, falls back to CPU.
 - **Privacy by design.** Audio is deleted as soon as the documents are ready; full notes and transcripts after 15 days.
 
-Status: in development (phase 4 of 7). It can record a call (microphone and computer sound as two synced tracks) or an in-person meeting, transcribe it with timestamps and tell who said what (sherpa-onnx speaker diarization), but does not write notes yet. The full plan, in Swedish, is in [PLAN.md](PLAN.md).
+Status: in development (phase 5 of 7). It records a call (microphone and computer sound as two synced tracks) or an in-person meeting, transcribes it with timestamps, tells who said what (sherpa-onnx speaker diarization) and writes meeting notes and a summary with a local language model (Qwen3.5-4B or Ministral-3-8B on llama.cpp). Names and dates the model did not hear are replaced with "ej angivet" (not stated). The graphical interface comes in phase 6. The full plan, in Swedish, is in [PLAN.md](PLAN.md).
 
 ```powershell
 uv sync
@@ -18,4 +18,6 @@ uv run moteinspelaren record              # P pause, K sensitive point, S stop
 uv run moteinspelaren transcribe          # latest meeting -> transkript.json
 uv run moteinspelaren diarize             # a speaker on every line
 uv run moteinspelaren rename "Talare 2" "Anna Ek"
+uv run moteinspelaren summarize           # anteckningar.md + sammanfattning.md
+uv run moteinspelaren process             # every step not yet done, then deletes the audio
 ```

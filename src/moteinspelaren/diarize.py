@@ -8,6 +8,7 @@ from echo, which the transcript filter already removed).
 
 import logging
 import os
+import re
 import wave
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -26,6 +27,14 @@ YOU = "Du"
 # Riksdag debate: 0.5 split five people into eleven speakers, 0.7 into seven.
 THRESHOLD = 0.7
 Progress = Callable[[str, int], None]  # (track, percent)
+INTRO_WINDOW_S = 120  # the round where everyone says who they are (Q82)
+_NAME = r"([A-ZÅÄÖ][\w-]+(?:\s+[A-ZÅÄÖ][\w-]*\.?)?)"
+INTRO_PATTERNS = (
+    re.compile(
+        rf"\b(?:[Dd]et här är|[Dd]etta är|[Hh]är är|[Jj]ag heter|[Mm]itt namn är)\s+{_NAME}"
+    ),
+    re.compile(rf"\b[Dd]et är {_NAME} här\b"),
+)
 
 
 class DiarizeError(Exception):
@@ -128,6 +137,7 @@ def diarize_meeting(
 ) -> list[dict]:
     """Label every transcript line with a speaker and save transkript.json."""
     meta = meetings.read_meta(folder)
+    num_speakers = num_speakers or meta.get("antal")  # given at the start of the recording
     if meta.get("status") == "spelar in":
         raise DiarizeError("Mötet spelas in just nu. Stoppa inspelningen först.")
     try:
@@ -147,13 +157,32 @@ def diarize_meeting(
             log.info("track %s: %d speakers", track, len({t.speaker for t in turns[track]}))
         data["segment"] = label_lines(data["segment"], turns, meta.get("lage"))
         # New labels may point at other people, so old names would end up on the wrong person.
-        data["namn"] = {}
+        data["namn"] = names_from_intros(data["segment"])
         transcribe.write_transcript(folder, data)
     except BaseException:
         meetings.set_step(folder, STEP, "misslyckades")
         raise
     meetings.set_step(folder, STEP, "klar")
     return data["segment"]
+
+
+def names_from_intros(lines: list[dict]) -> dict[str, str]:
+    """Names people gave themselves at the start: "Hej, det här är Mikael."
+
+    Only the first two minutes count, and a speaker who said two different
+    names gets none, because one of them was about someone else.
+    """
+    if not lines:
+        return {}
+    first = lines[0]["start_s"]
+    found: dict[str, set[str]] = {}
+    for line in lines:
+        if line["start_s"] - first > INTRO_WINDOW_S or "talare" not in line:
+            continue
+        for pattern in INTRO_PATTERNS:
+            for name in pattern.findall(line["text"]):
+                found.setdefault(line["talare"], set()).add(name.rstrip("."))
+    return {label: names.pop() for label, names in found.items() if len(names) == 1}
 
 
 def _speakers_on(track: str, total: int | None, mode: str | None) -> int | None:

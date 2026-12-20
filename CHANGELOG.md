@@ -1,5 +1,16 @@
 # Ändringslogg
 
+## [Opublicerad] – fas 5: Dokument och bearbetningskedja
+
+- Kommandot `summarize` skriver `anteckningar.md` och `sammanfattning.md` med en lokal språkmodell (llama.cpp, `llama-server` bara på 127.0.0.1 med slumpad port och nyckel).
+- Transkriptet tas i bitar på cirka 10 minuter. Varje bit blir punkter, beslut och att göra som JSON enligt ett schema. Namn och datum som inte sades blir "ej angivet", och varje tidsstämpel pekar på en riktig rad.
+- Standardmallen Styrelsemöte. Egna mallar i `mallar\*.toml`.
+- Kommandot `process` kör alla steg som inte är klara och raderar ljudet när alla har lyckats. `record` startar det när inspelningen stoppas.
+- 15-dagarsraderingen av transkript, anteckningar och underlag, med `loggar\radering.log`.
+- `dagordning.txt`, `--narvarande` och `installningar.toml` (föreningens namn).
+- Talare får namn när de säger "Hej, det här är …" i början av mötet. `record --antal` anger hur många som är med. Språkmodellen får inte gissa vem en okänd talare är.
+- Språkmodeller: Qwen3.5-4B (Lätt) och Ministral-3-8B (Mellan och Stark), valda efter test på ett påhittat möte med facit.
+
 ## [Opublicerad] – fas 4: Talare
 
 - Kommandot `diarize` ger varje replik en talare med sherpa-onnx (pyannote segmentation 3.0 och 3D-Speaker CAM++), helt på processorn och utan PyTorch.

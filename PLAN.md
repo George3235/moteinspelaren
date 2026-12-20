@@ -45,12 +45,12 @@ Appen mäter RAM och grafikminne vid första start och föreslår en nivå. Anv�
 
 | Nivå | Dator | Tal till text | Språkmodell | Nedladdning |
 | --- | --- | --- | --- | --- |
-| **Lätt** | 8 GB RAM, inget grafikkort | KB-Whisper small (q5_0, 175 MB) eller medium q5 | ca 3–4B, Q4 | ca 3 GB |
-| **Mellan** | 16 GB RAM eller 6–8 GB grafikminne | KB-Whisper large q5_0 (1,08 GB) | ca 7–9B, Q4 | ca 6–7 GB |
-| **Stark** | 10 GB grafikminne eller mer | KB-Whisper large q5_0 eller full (3,1 GB) | ca 12–14B, Q4 | ca 10 GB |
+| **Lätt** | 8 GB RAM, inget grafikkort | KB-Whisper small (q5_0, 175 MB) | Qwen3.5-4B, Q4_K_M (2,7 GB) | ca 3 GB |
+| **Mellan** | 16 GB RAM eller 6–8 GB grafikminne | KB-Whisper large q5_0 (1,08 GB) | Ministral-3-8B, Q4_K_M (5,2 GB) | ca 6,3 GB |
+| **Stark** | 10 GB grafikminne eller mer | KB-Whisper large full (3,1 GB) | Ministral-3-8B, Q4_K_M (5,2 GB) | ca 8,4 GB |
 
 - På nivån Lätt kan ett möte på 2 timmar ta flera timmar att bearbeta. Det är okej: bearbetningen går i bakgrunden och ska bli klar.
-- Små språkmodeller skriver sämre svenska och missar oftare beslut. Vilka modeller som slutligen används bestäms efter test i fas 5.
+- Små språkmodeller skriver sämre svenska och missar oftare beslut. Modellerna valdes efter test i fas 5 (se docs/beslut.md). En 14B-modell fick inte plats i 12 GB grafikminne tillsammans med mötestexten, så Stark använder samma språkmodell som Mellan.
 - AI-stegen körs aldrig samtidigt. Först transkribering, sedan frigörs minnet, sedan talaruppdelning och sist språkmodellen.
 
 ## Teknikval
@@ -66,7 +66,7 @@ Appen skrivs i Python, men de tunga AI-delarna är färdiga program som appen an
 | Tystnadsfilter | Silero VAD (inbyggt i whisper.cpp, `--vad`) | Hoppar över tystnad: snabbare och mindre risk att Whisper hittar på text. |
 | Talare | sherpa-onnx (Apache 2.0, CPU, inget konto) med pyannote segmentation 3.0 (MIT) och 3D-Speaker CAM++ (Apache 2.0) | Körs på varje spår för sig. Ersätter diarize och senko, som båda kräver PyTorch (beslut 2026-12-20, Q67). Modellerna hämtas från kopior som inte kräver Hugging Face-konto. |
 | Språkmodell | llama.cpp (`llama-server`), officiell Vulkan- och CPU-version | Följer med appen, så användaren behöver inte installera Ollama. Lyssnar **bara på 127.0.0.1** på en slumpad port. Svar i JSON styrs med JSON-schema/grammatik. |
-| Språkmodellfiler | GGUF, bara med tillåtande licens (Apache 2.0/MIT) | Kandidater att testa i fas 5: Qwen3 4B/8B/14B, EuroLLM-9B och Mistral NeMo 12B. Kontrollera licensen för varje fil innan den används. Gemma och Llama används inte, eftersom deras licenser har egna villkor. |
+| Språkmodellfiler | GGUF, bara med tillåtande licens (Apache 2.0/MIT) | Valda i fas 5: Qwen3.5-4B (Lätt) och Ministral-3-8B (Mellan, Stark), båda Apache 2.0. Kontrollera licensen för varje fil innan den används. Gemma och Llama används inte, eftersom deras licenser har egna villkor. |
 | Gränssnitt | pywebview + HTML/CSS/JS | Notion-lik design utan Electron. Använder WebView2, som installationsprogrammet installerar om det saknas (Windows 10). |
 | Snabbstart | pystray + globalt kortkommando Ctrl+Alt+M (går att ändra) | Starta och stoppa inspelningen från aktivitetsfältet. Win+Alt+R är upptaget av Xbox Game Bar. |
 | Lagring | SQLite med FTS5 + en mapp per möte i `%LOCALAPPDATA%\Moteinspelaren` | Andra Windows-konton kommer inte åt mappen. Lätt att söka i. |
@@ -94,7 +94,7 @@ Appen skrivs i Python, men de tunga AI-delarna är färdiga program som appen an
 ## Svenska, slang och ordlista
 
 - **Transkriptet** återger ordagrant vad som sades, slang också. Ord från andra språk skrivs ner som de låter och översätts inte.
-- **Dokumenten** skrivs på vanlig, formell svenska. Språkmodellen tolkar vad slangen betyder och skriver om det.
+- **Dokumenten** skrivs på enkel, vanlig svenska med vardagliga ord och korta meningar. Språkmodellen tolkar vad slangen betyder och skriver om det.
 - **Ordlista** (valfri, redigeras i appen; till fas 6 som filen `ordlista.txt`, se beslut Q63): namn, slangord, förkortningar och föreningens egna ord, gärna med förklaring ("käka = äta"). Den skickas till språkmodellen som en del av instruktionerna. Whisper får den inte som startprompt, eftersom KB-Whisper då slutar dela upp texten i repliker (beslut 2026-12-19).
 - **Styrelselista** (inställningar; till fas 6 som filen `styrelse.txt`, se beslut Q63): namn och roller (ordförande, sekreterare, kassör …). Den används för att snabbt döpa om "Talare 2" och som regel för språkmodellen: inga namn får användas som inte finns i listan eller i transkriptet. Vid varje möte bockar man för vilka som är med, så fylls Deltagare och Frånvarande i automatiskt.
 

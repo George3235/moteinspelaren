@@ -32,3 +32,17 @@ Svenska begrepp i appen och planen, och vad de heter i koden.
 | Namnbyte | `rename()`, `namn` i transkript.json | Ge "Talare 2" ett riktigt namn |
 | Talartur | `Turn` | En tid då en röst hörs på ett spår |
 | Röstavtryck | embedding (CAM++) | Siffror som beskriver en röst, används för att gruppera talare |
+| Mötesanteckningar | `anteckningar.md`, `templates.NOTES` | Fullständiga anteckningar med transkript, raderas efter 15 dagar |
+| Sammanfattning | `sammanfattning.md`, `templates.SUMMARY` | En sida till hela styrelsen, sparas |
+| Underlag | `underlag.json`, `summarize_meeting()` | Språkmodellens punkter, beslut och att göra, före mallen |
+| Bit | `pieces()` | Cirka 10 minuter av transkriptet, som språkmodellen tar i taget |
+| Punkt (§) | `punkter`, `rubrik` | Ett ämne på mötet |
+| Beslut | `beslut` | Det mötet tydligt bestämde, med tidsstämpel |
+| Att göra | `att_gora` (`vem`, `vad`, `senast`) | En uppgift med ansvarig och datum |
+| Mall | `Template`, `mallar/*.toml` | Text och instruktioner för de två dokumenten |
+| Språkmodell | `LlmServer`, `llama-server` | Skriver dokumenten |
+| Bearbetningskedja | `pipeline.process()` | Transkribering, talare och dokument i tur och ordning |
+| 15-dagarsradering | `retention.purge_expired()` | Raderar transkript, anteckningar och underlag |
+| Ej angivet | `UNKNOWN` | Står där namn eller datum inte sades |
+| Presentationsrunda | `names_from_intros()` | Början av mötet där alla säger sitt namn |
+| Antal personer | `antal` i `meta.json`, `--antal` | Hur många som är med, används vid talaruppdelningen |

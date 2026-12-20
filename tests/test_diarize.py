@@ -136,3 +136,31 @@ def test_a_name_cannot_be_another_speakers_label():
     for taken in ("Talare 2", "Du"):
         with pytest.raises(diarize.DiarizeError, match="etikett"):
             diarize.rename(folder, "Talare 1", taken)
+
+
+def test_the_count_given_at_recording_is_used():
+    folder = make_meeting("samtal", [line(0, 2, "mic"), line(3, 5, "system")])
+    meetings.write_meta(folder, meetings.read_meta(folder) | {"antal": 3})
+    calls = []
+    diarize.diarize_meeting(
+        folder, find=lambda wav, count, progress: calls.append(count) or [Turn(0, 6, 0)]
+    )
+    assert calls == [None, 2]  # you on the mic, the two others on the computer sound
+
+
+def test_people_who_say_their_name_at_the_start_get_it():
+    lines = [
+        line(0, 2, text="Hej, det här är George.") | {"talare": "Du"},
+        line(3, 5, text="Jag heter Mikael S.") | {"talare": "Talare 1"},
+        line(6, 8, text="Det är Jakob här.") | {"talare": "Talare 2"},
+        line(9, 11, text="Det här är Anna och Bertil.") | {"talare": "Talare 3"},
+        line(12, 14, text="Detta är Anna.") | {"talare": "Talare 4"},
+        line(15, 17, text="Det här är Bertil, hon heter ...") | {"talare": "Talare 4"},
+        line(200, 202, text="Det här är Cecilia.") | {"talare": "Talare 5"},  # too late
+    ]
+    assert diarize.names_from_intros(lines) == {
+        "Du": "George",
+        "Talare 1": "Mikael S",
+        "Talare 2": "Jakob",
+        "Talare 3": "Anna",  # "och" is no name
+    }
