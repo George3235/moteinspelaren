@@ -148,7 +148,7 @@ def test_the_count_given_at_recording_is_used():
     assert calls == [None, 2]  # you on the mic, the two others on the computer sound
 
 
-def test_people_who_say_their_name_at_the_start_get_it():
+def test_people_who_say_their_name_get_it_wherever_in_the_meeting():
     lines = [
         line(0, 2, text="Hej, det här är George.") | {"talare": "Du"},
         line(3, 5, text="Jag heter Mikael S.") | {"talare": "Talare 1"},
@@ -156,11 +156,18 @@ def test_people_who_say_their_name_at_the_start_get_it():
         line(9, 11, text="Det här är Anna och Bertil.") | {"talare": "Talare 3"},
         line(12, 14, text="Detta är Anna.") | {"talare": "Talare 4"},
         line(15, 17, text="Det här är Bertil, hon heter ...") | {"talare": "Talare 4"},
-        line(200, 202, text="Det här är Cecilia.") | {"talare": "Talare 5"},  # too late
+        line(2000, 2002, text="Okej. Hej, det här är Cecilia.") | {"talare": "Talare 5"},
+        line(2003, 2005, text="Tjena, David här!") | {"talare": "Talare 6"},
+        line(2006, 2008, text="Ja, jag är Emir.") | {"talare": "Talare 7"},
+        line(2009, 2011, text="Hon sa att det här är Fanny.") | {"talare": "Talare 8"},  # not first
+        line(2012, 2014, text="Det är Det jag menar.") | {"talare": "Talare 9"},
     ]
     assert diarize.names_from_intros(lines) == {
         "Du": "George",
         "Talare 1": "Mikael S",
         "Talare 2": "Jakob",
         "Talare 3": "Anna",  # "och" is no name
+        "Talare 5": "Cecilia",
+        "Talare 6": "David",
+        "Talare 7": "Emir",
     }

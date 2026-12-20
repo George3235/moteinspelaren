@@ -1,5 +1,17 @@
 # Ändringslogg
 
+## [Opublicerad] – fas 6: Fönstret (första utkast)
+
+- Kommandot `app` öppnar ett fönster (pywebview med WebView2, ingen webbserver).
+- Vänster: alla möten med datum, längd och hur många dagar det är kvar tills anteckningarna raderas.
+- Nytt möte: Samtal eller Fysiskt möte, mall, antal personer och Spela in. Under inspelningen syns tid, ljudnivå för mikrofon och datorljud, Paus, Känslig punkt och Stoppa.
+- Bearbetningen startar när inspelningen stoppas och visas med en förloppsindikator. Försök igen om ett steg misslyckas.
+- Talare får namn när de säger det var som helst i mötet ("Hej, det här är Anna", "Jag heter Bertil", "Cecilia här"), inte bara de första två minuterna.
+- Export av sammanfattningen eller anteckningarna (med transkript) som Word, PDF eller Markdown, och Kopiera till Notion. Spara som-rutan börjar i Dokument. PDF:en sparas direkt av WebView2. Efter varje export visas att appen inte raderar filen.
+- Kommandot `export` sparar ett dokument som Word eller Markdown från kommandoraden.
+- PRODUCT.md beskriver användarna, löftena och principerna för gränssnittet.
+- Ett möte visas i flikarna Sammanfattning, Anteckningar och Transkript. Talare får namn direkt i transkriptet, med förslag från styrelselistan, och Skriv om dokumenten skriver dem på nytt med namnen.
+
 ## [Opublicerad] – fas 5: Dokument och bearbetningskedja
 
 - Kommandot `summarize` skriver `anteckningar.md` och `sammanfattning.md` med en lokal språkmodell (llama.cpp, `llama-server` bara på 127.0.0.1 med slumpad port och nyckel).

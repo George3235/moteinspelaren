@@ -43,6 +43,16 @@ PyAudioWPatch (bundles PortAudio, MIT)
   License: Apache-2.0. Source: https://github.com/s0d3s/PyAudioWPatch
 sherpa-onnx 2.0.4 and sherpa-onnx-core (bundles ONNX Runtime, MIT)
   License: Apache-2.0. Source: https://github.com/k2-fsa/sherpa-onnx
+python-docx 1.2.0 (Word export)
+  License: MIT. Source: https://github.com/python-openxml/python-docx
+  Installed with it: lxml 6.2.1 (BSD-3-Clause; bundles libxml2 and libxslt, MIT)
+pywebview 6.2.1 (the window; uses Microsoft Edge WebView2, part of Windows)
+  License: BSD-3-Clause. Source: https://github.com/r0x0r/pywebview
+  Installed with it:
+  pythonnet 3.2.1 (MIT), clr-loader 0.3.1 (MIT), cffi 2.1.1 (MIT-0),
+  pycparser 3.12 (BSD-3-Clause), proxy-tools 0.1.0 (MIT), bottle 0.13.5 (MIT,
+  pywebview's built-in web server, which the app turns off),
+  typing-extensions 4.16.0 (PSF-2.0, a permissive license)
 
 Development tools (not shipped)
 -------------------------------

@@ -44,5 +44,10 @@ Svenska begrepp i appen och planen, och vad de heter i koden.
 | Bearbetningskedja | `pipeline.process()` | Transkribering, talare och dokument i tur och ordning |
 | 15-dagarsradering | `retention.purge_expired()` | Raderar transkript, anteckningar och underlag |
 | Ej angivet | `UNKNOWN` | Står där namn eller datum inte sades |
-| Presentationsrunda | `names_from_intros()` | Början av mötet där alla säger sitt namn |
+| Presentation | `names_from_intros()` | När någon säger sitt namn, var som helst i mötet |
 | Antal personer | `antal` i `meta.json`, `--antal` | Hur många som är med, används vid talaruppdelningen |
+| Fönstret | `app.py`, `Api`, `web/` | Det grafiska gränssnittet |
+| Känslig punkt | `Api.sensitive()` | Pausar inspelningen; punkten fördes utan inspelning |
+| Skriv om dokumenten | `Api.process()` | Kör dokumentsteget igen, till exempel efter namnbyte |
+| Export | `export.py`, `Api.export()` | Spara ett dokument som Word, PDF eller Markdown |
+| Kopiera till Notion | `Api.document()`, `navigator.clipboard` | Dokumentet som Markdown i urklipp |

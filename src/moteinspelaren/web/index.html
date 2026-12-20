@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <!-- Nothing may be loaded from the internet: the page only uses its own files. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'">
+  <meta name="color-scheme" content="light">
+  <title>Mötesinspelaren</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="icons" aria-hidden="true">
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-record" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" class="fill"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 3.5v9M10 3.5v9"/></symbol>
+    <symbol id="i-play" viewBox="0 0 16 16"><path d="M5.5 3.5l7 4.5-7 4.5z" class="fill"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5" class="fill"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/></symbol>
+    <symbol id="i-call" viewBox="0 0 16 16"><path d="M2.5 9.5v-1a5.5 5.5 0 0 1 11 0v1"/><rect x="2" y="9" width="3" height="4.5" rx="1"/><rect x="11" y="9" width="3" height="4.5" rx="1"/></symbol>
+    <symbol id="i-room" viewBox="0 0 16 16"><rect x="5.5" y="2" width="5" height="8" rx="2.5"/><path d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V14"/></symbol>
+    <symbol id="i-export" viewBox="0 0 16 16"><path d="M8 2.5v7.5M5 5.5l3-3 3 3M3 10.5v2a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M5 6.5l3 3 3-3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></symbol>
+  </svg>
+
+  <div class="app">
+    <aside class="sidebar" aria-label="Möten">
+      <div class="brand">Mötesinspelaren</div>
+      <button type="button" class="new-meeting" id="new-meeting">
+        <svg class="icon"><use href="#i-plus"/></svg>Nytt möte
+      </button>
+      <h2 class="list-heading">Möten</h2>
+      <ul class="meeting-list" id="meeting-list"></ul>
+      <p class="sidebar-note">Allt stannar på den här datorn.</p>
+    </aside>
+
+    <main class="main" id="main">
+      <!-- New meeting and the recording itself -->
+      <section class="view" id="view-record" aria-labelledby="record-title">
+        <div class="record-setup" id="record-setup">
+          <h1 id="record-title">Nytt möte</h1>
+          <p class="lead">Välj hur mötet hålls och tryck på Spela in. Texten, talarna och dokumenten tas fram när du stoppar.</p>
+
+          <fieldset class="segmented">
+            <legend>Typ av möte</legend>
+            <div class="segments">
+              <label><input type="radio" name="mode" value="samtal" checked>
+                <svg class="icon"><use href="#i-call"/></svg>Samtal</label>
+              <label><input type="radio" name="mode" value="fysiskt">
+                <svg class="icon"><use href="#i-room"/></svg>Fysiskt möte</label>
+            </div>
+          </fieldset>
+          <p class="hint" id="mode-hint">Spelar in din mikrofon och ljudet från datorn. Ställ ljudutgången i Discord, WhatsApp eller Messenger på Standard.</p>
+
+          <div class="fields">
+            <label class="field">Mall
+              <select id="template"></select>
+            </label>
+            <label class="field">Antal personer
+              <input type="number" id="count" min="1" max="20" inputmode="numeric" placeholder="Vet inte">
+            </label>
+          </div>
+          <p class="hint">Låt alla säga sitt namn, till exempel ”Hej, det här är Anna”. Då får talarna sina namn direkt. Det går också senare i mötet.</p>
+
+          <button type="button" class="record-button" id="start">
+            <svg class="icon"><use href="#i-record"/></svg>Spela in
+          </button>
+          <p class="error" id="record-error" role="alert" hidden></p>
+        </div>
+
+        <div class="recording" id="recording" hidden>
+          <p class="recording-state" id="recording-state"><span class="dot" aria-hidden="true"></span><span id="recording-label">Spelar in</span></p>
+          <p class="timer" id="timer" aria-live="off">00:00:00</p>
+          <div class="levels" id="levels"></div>
+          <div class="controls">
+            <button type="button" class="secondary" id="pause"><svg class="icon"><use href="#i-pause"/></svg><span>Paus</span></button>
+            <button type="button" class="secondary" id="sensitive" title="Pausar inspelningen. I anteckningarna står att punkten fördes utan inspelning.">
+              <svg class="icon"><use href="#i-lock"/></svg>Känslig punkt</button>
+            <button type="button" class="danger" id="stop"><svg class="icon"><use href="#i-stop"/></svg>Stoppa</button>
+          </div>
+          <p class="hint" id="switch-note" hidden></p>
+        </div>
+      </section>
+
+      <!-- One meeting -->
+      <section class="view" id="view-meeting" aria-labelledby="meeting-title" hidden>
+        <header class="meeting-header">
+          <div>
+            <h1 id="meeting-title"></h1>
+            <p class="meeting-meta" id="meeting-meta"></p>
+          </div>
+          <button type="button" class="secondary export-trigger" id="export-trigger" aria-haspopup="menu"
+                  aria-expanded="false" commandfor="export-menu" command="toggle-popover">
+            <svg class="icon"><use href="#i-export"/></svg><span id="export-label">Exportera</span>
+            <svg class="icon chevron"><use href="#i-chevron"/></svg>
+          </button>
+          <div id="export-menu" class="menu" popover="auto">
+            <div focusgroup="menu nomemory" aria-labelledby="export-trigger">
+              <button type="button" data-format="docx">Word (.docx)</button>
+              <button type="button" data-format="pdf">PDF</button>
+              <button type="button" data-format="md">Markdown (.md)</button>
+              <hr aria-hidden="true">
+              <button type="button" data-format="notion">Kopiera till Notion</button>
+            </div>
+          </div>
+        </header>
+        <p class="export-note" id="export-note" role="status" hidden></p>
+
+        <div class="processing" id="processing" hidden>
+          <div class="processing-row">
+            <span id="processing-text">Bearbetar</span>
+            <span class="processing-steps" id="processing-steps"></span>
+          </div>
+          <progress id="processing-bar" max="100" aria-labelledby="processing-text"></progress>
+          <p class="error" id="processing-error" role="alert" hidden></p>
+          <button type="button" class="secondary" id="retry" hidden>Försök igen</button>
+        </div>
+
+        <div class="tabs">
+          <div class="tablist" id="tablist" focusgroup="tablist nomemory" aria-label="Dokument">
+            <button type="button" id="tab-summary" aria-selected="true" focusgroupstart>Sammanfattning</button>
+            <button type="button" id="tab-notes" aria-selected="false">Anteckningar</button>
+            <button type="button" id="tab-transcript" aria-selected="false">Transkript</button>
+          </div>
+          <div role="tabpanel" id="panel-summary" aria-labelledby="tab-summary" tabindex="0">
+            <div class="doc" id="summary"></div>
+          </div>
+          <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" hidden>
+            <div class="doc" id="notes"></div>
+          </div>
+          <div role="tabpanel" id="panel-transcript" aria-labelledby="tab-transcript" hidden>
+            <div class="transcript-wrap">
+              <section class="speakers" aria-labelledby="speakers-title">
+                <h2 id="speakers-title">Talare</h2>
+                <p class="hint">Ge talarna namn. Dokumenten skrivs om med namnen när du trycker på Skriv om.</p>
+                <ul id="speakers"></ul>
+                <datalist id="board"></datalist>
+                <button type="button" class="secondary" id="rewrite" hidden>Skriv om dokumenten</button>
+                <p class="error" id="rename-error" role="alert" hidden></p>
+              </section>
+              <ol class="transcript" id="transcript"></ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p class="status" id="status" role="status"></p>
+    </main>
+  </div>
+  <!-- Only shown when WebView2 prints a PDF -->
+  <div class="doc print-doc" id="print-view"></div>
+</body>
+</html>

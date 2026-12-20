@@ -9,6 +9,8 @@ dependencies = [
     "comtypes>=1.5.0",
     "numpy>=2.5.5",
     "pyaudiowpatch>=0.2.12.9",
+    "python-docx>=1.2.0",
+    "pywebview>=6.2.1",
     "sherpa-onnx==2.0.4",
 ]
 

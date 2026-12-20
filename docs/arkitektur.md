@@ -23,6 +23,13 @@ flowchart LR
     pipeline --> templates[templates.py<br>mallar, två dokument]
     summarize --> llm[llm.py<br>llama-server 127.0.0.1]
     cli --> retention[retention.py<br>15-dagarsradering]
+    cli --> app[app.py<br>fönstret, Api]
+    app --> web[web/<br>index.html, app.css, app.js]
+    app --> pipeline
+    app --> recording
+    app --> diarize
+    app --> export[export.py<br>Markdown, Word]
+    cli --> export
     recording --> audio[audio.py<br>16 kHz mono, synk]
     recording --> devices[devices.py<br>Windows standardenheter]
     recording --> meetings[meetings.py<br>mötesmapp + meta.json]
@@ -42,6 +49,9 @@ flowchart LR
 | `diarize.py` | Kör sherpa-onnx (pyannote segmentation + CAM++-röstavtryck) på varje spår och ger varje replik den talare som hörs mest under repliken. En enda röst på mikrofonen i Samtal blir "Du". Döper om talare: namnen sparas som `"namn": {"Talare 1": "Anna Ek"}` i `transkript.json`, så etiketten på varje replik ändras aldrig. |
 | `pipeline.py` | Kör de steg som inte är klara (transkribering, talare, dokument), skriver dokumenten och raderar ljudet först när alla steg är klara. Fyller i datum, längd, deltagare och frånvarande. |
 | `summarize.py` | Delar transkriptet i bitar på cirka 10 minuter, ber språkmodellen om punkter, beslut och att göra som JSON enligt ett schema, kontrollerar namn, datum och tider och sparar `underlag.json`. Sist en kort sammanfattning av alla punkter. |
+| `app.py` | Öppnar fönstret med pywebview och ger sidan klassen `Api`, det enda sättet för JavaScript att nå Python. Inspelning och bearbetning körs i bakgrundstrådar; sidan frågar efter läget några gånger i sekunden. Fel som användaren kan rätta kommer tillbaka som `{"fel": "..."}`; andra fel loggas utan innehåll. |
+| `export.py` | Läser ett dokument och sparar det som Markdown (en tom rad mellan raderna, så att Notion och andra läsare inte slår ihop dem) eller Word med python-docx (rubriker, listor, tabeller, tidsstämplar i grått). PDF görs i `app.py`: sidan visar dokumentet i en dold utskriftsvy och WebView2 skriver ut den till fil med `PrintToPdfAsync`. |
+| `web/` | Sidan: `index.html`, `app.css` och `app.js`. Laddas som en lokal fil, med en Content-Security-Policy som stoppar allt utifrån. Text från möten sätts in med `textContent`, aldrig som HTML. |
 | `llm.py` | Startar `llama-server` på 127.0.0.1 med slumpad port och nyckel (Vulkan först, CPU som reserv), ställer frågor och stänger servern. |
 | `templates.py` | Läser mallar (TOML) och fyller i `anteckningar.md` och `sammanfattning.md`. |
 | `retention.py` | Raderar transkript, anteckningar och underlag 15 dagar efter mötet och skriver det i `loggar\radering.log`. Körs vid varje kommando. |

@@ -2,7 +2,7 @@
 
 Spelar in föreningens styrelsemöten och skriver svenska mötesanteckningar, en sammanfattning och att-göra-listor. Allt körs på din egen dator. Inget ljud och ingen text lämnar den.
 
-> **Status:** under utveckling, fas 5 av 7. Appen kan spela in, skriva ut vad som sades, visa vem som sa det och skriva mötesanteckningar och en sammanfattning. Det grafiska gränssnittet kommer i fas 6. Se [PLAN.md](PLAN.md).
+> **Status:** under utveckling, fas 6 av 7. Appen kan spela in, skriva ut vad som sades, visa vem som sa det och skriva mötesanteckningar och en sammanfattning. Ett första utkast av fönstret finns (`uv run moteinspelaren app`). Se [PLAN.md](PLAN.md).
 
 ## Varför
 
@@ -23,7 +23,17 @@ uv run moteinspelaren models list
 uv run moteinspelaren models download
 ```
 
-Spela in ett möte (tryck P för paus, K för känslig punkt, S för stopp):
+Öppna fönstret:
+
+```powershell
+uv run moteinspelaren app
+```
+
+Där väljer du Samtal eller Fysiskt möte och trycker på Spela in. När du stoppar skrivs texten, talarna och dokumenten fram av sig själv. Möten du redan spelat in finns till vänster.
+
+Med Exportera sparar du dokumentet i den öppna fliken som Word, PDF eller Markdown, eller kopierar det till Notion. Anteckningarna tar med transkriptet. **Appen raderar inte exporterade filer.** Radera dem själv när protokollet är justerat.
+
+Allt går också att göra från kommandoraden. Spela in ett möte (tryck P för paus, K för känslig punkt, S för stopp):
 
 ```powershell
 uv run moteinspelaren record              # samtal: mikrofon + datorljud
@@ -31,7 +41,7 @@ uv run moteinspelaren record --lage fysiskt   # fysiskt möte: bara mikrofon
 uv run moteinspelaren record --antal 3        # om du vet hur många som är med, du själv inräknad
 ```
 
-Låt alla säga sitt namn i början av mötet: "Hej, det här är Anna" eller "Jag heter Bertil". Då får de talarna namnet automatiskt. Appen visar efteråt vilka namn den hittade, och du kan rätta dem med `rename`. `--antal` gör att bakgrundsljud inte blir egna talare.
+Låt alla säga sitt namn: "Hej, det här är Anna", "Jag heter Bertil" eller "Cecilia här". Då får de talarna namnet automatiskt. Det fungerar var som helst i mötet, till exempel om inspelningen startade sent eller någon kom in senare. Appen visar efteråt vilka namn den hittade, och du kan rätta dem med `rename`. `--antal` gör att bakgrundsljud inte blir egna talare.
 
 I läget Samtal spelar appen in det som Windows standardenhet spelar upp. Ställ därför ljudutgången i samtalsappen (Discord, WhatsApp, Messenger) på **Standard**, och byt hörlurar eller högtalare via högtalarikonen i Windows. Väljer du en annan utgång inne i samtalsappen hör inte Mötesinspelaren de andra.
 
@@ -56,6 +66,13 @@ uv run moteinspelaren rename "Talare 2" "Anna Ek"
 ```
 
 Varje replik får en talare. I läget Samtal heter du själv "Du" om bara en röst hörs i mikrofonen; alla andra blir "Talare 1, 2 …". Om du vet hur många som var med kan du ange det med `--antal`, annars räknar programmet ut det. Samma person kan ibland delas upp i två talare; ge då båda samma namn. Namnen sparas i `transkript.json` och gäller i hela transkriptet.
+
+Spara ett dokument från kommandoraden (PDF går bara i fönstret):
+
+```powershell
+uv run moteinspelaren export                                   # anteckningarna som Word i Dokument
+uv run moteinspelaren export --dokument sammanfattning --format md --till C:\Protokoll
+```
 
 Skriv mötesanteckningar och sammanfattning:
 
@@ -128,6 +145,7 @@ Appen skickar ingen data till utvecklaren eller någon annan. Föreningen som an
 ## Dokumentation
 
 - [PLAN.md](PLAN.md): hela planen och alla beslut
+- [PRODUCT.md](PRODUCT.md): vem appen är till för och vad den lovar (underlag för designen)
 - [docs/arkitektur.md](docs/arkitektur.md): hur koden hänger ihop
 - [docs/beslut.md](docs/beslut.md): beslutslogg
 - [docs/ordlista.md](docs/ordlista.md): svenska begrepp och engelska kodnamn

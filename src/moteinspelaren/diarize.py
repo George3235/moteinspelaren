@@ -27,14 +27,18 @@ YOU = "Du"
 # Riksdag debate: 0.5 split five people into eleven speakers, 0.7 into seven.
 THRESHOLD = 0.7
 Progress = Callable[[str, int], None]  # (track, percent)
-INTRO_WINDOW_S = 120  # the round where everyone says who they are (Q82)
 _NAME = r"([A-ZÅÄÖ][\w-]+(?:\s+[A-ZÅÄÖ][\w-]*\.?)?)"
-INTRO_PATTERNS = (
-    re.compile(
-        rf"\b(?:[Dd]et här är|[Dd]etta är|[Hh]är är|[Jj]ag heter|[Mm]itt namn är)\s+{_NAME}"
-    ),
-    re.compile(rf"\b[Dd]et är {_NAME} här\b"),
+# Greetings that may come before a name at the start of a sentence: "Hej, det här är Anna".
+_GREETING = r"(?i:(?:hej|hejsan|hallå|tjena|tja|god kväll|godkväll|okej|ok|ja|och|så)[\s,!]+)*"
+# "Jag heter Anna" is about the speaker wherever it is said.
+INTRO_ANYWHERE = re.compile(rf"\b(?i:jag heter|mitt namn är)\s+{_NAME}")
+# "Det här är Anna" can also present someone else, so it only counts at the start of
+# a sentence, where a speaker presents themself when joining or when the call starts.
+INTRO_AT_START = (
+    re.compile(rf"^{_GREETING}(?i:det här är|detta är|här är|det är|jag är)\s+{_NAME}"),
+    re.compile(rf"^{_GREETING}{_NAME}\s+här\b"),
 )
+NOT_NAMES = {"Det", "Detta", "Jag", "Vi", "Ni", "Du", "Han", "Hon", "Ja", "Nej", "Okej", "Hej"}
 
 
 class DiarizeError(Exception):
@@ -167,21 +171,23 @@ def diarize_meeting(
 
 
 def names_from_intros(lines: list[dict]) -> dict[str, str]:
-    """Names people gave themselves at the start: "Hej, det här är Mikael."
+    """Names people gave themselves: "Hej, det här är Mikael", "Jakob här".
 
-    Only the first two minutes count, and a speaker who said two different
-    names gets none, because one of them was about someone else.
+    Anywhere in the meeting, so it works when the recording starts late or someone
+    joins later. A speaker who said two different names gets none, because one of
+    them was about someone else.
     """
-    if not lines:
-        return {}
-    first = lines[0]["start_s"]
     found: dict[str, set[str]] = {}
     for line in lines:
-        if line["start_s"] - first > INTRO_WINDOW_S or "talare" not in line:
+        if "talare" not in line:
             continue
-        for pattern in INTRO_PATTERNS:
-            for name in pattern.findall(line["text"]):
-                found.setdefault(line["talare"], set()).add(name.rstrip("."))
+        names = INTRO_ANYWHERE.findall(line["text"])
+        for sentence in re.split(r"(?<=[.!?])\s+", line["text"].strip()):
+            names += [m[1] for p in INTRO_AT_START if (m := p.match(sentence))]
+        for name in names:
+            name = name.rstrip(".")
+            if name.split()[0] not in NOT_NAMES:
+                found.setdefault(line["talare"], set()).add(name)
     return {label: names.pop() for label, names in found.items() if len(names) == 1}
 
 

@@ -106,3 +106,21 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-20 | Dokumenten skrivs med enkla, vardagliga ord och korta meningar, inte formell svenska | George: modellen skrev svåra ord som "anekdoter" och "hypotetisk". Föreningen har unga medlemmar |
 | 2026-12-20 | Varje punkt får en starttid från modellen (flyttad till närmaste riktiga rad, aldrig efter punktens första beslut), och punkterna sorteras efter den | Punkter utan beslut fick bitens första tid och hamnade i fel ordning |
 | 2026-12-20 | Nyckeln för att återanvända svar bygger på hela instruktionen till modellen och schemat, inte på enskilda delar | Ändrade regler gav annars gamla dokument |
+| 2026-12-20 | Fönstret med pywebview 6.2 och WebView2, utan webbserver (`http_server=False`, sidan som absolut filsökväg), `private_mode` och WebView2-data i `%LOCALAPPDATA%\Moteinspelaren\webview` | Följer PLAN.md; ingen port öppnas och inget sparas utanför datamappen |
+| 2026-12-20 | Sidan öppnas med en `file:///`-adress, inte en vanlig sökväg | pywebview startade annars sin inbyggda webbserver på 127.0.0.1 trots `http_server=False` (upptäckt i test). Ett test vaktar detta |
+| 2026-12-20 | Sidan frågar Python om läget (inspelning var 250 ms, bearbetning var 700 ms) i stället för att Python skickar till sidan | Enklare, och tråden i Python behöver aldrig vänta på fönstret |
+| 2026-12-20 | Dokumenten visas med en egen liten Markdown-läsare som bara bygger element med `textContent` | Inget bibliotek behövs, och text från mötet kan aldrig bli HTML eller skript |
+| 2026-12-20 | Typsnitt: Windows egna Segoe UI Variable, ingen nedladdad font | Inget att ladda ner eller licensiera. George valde detta framför Inter (OFL) 2026-12-21 |
+| 2026-12-20 | Färger och mått efter Notions DESIGN.md (awesome-design-md): varmvitt, varma gråtoner, lila för huvudknappen och rött bara under inspelning. Grå text mörkades till #6b6963 för kontrast 4,5:1 | Lugnt och lätt att läsa; impeccable-kontrollen hittade inga fel |
+| 2026-12-20 | Den röda punkten under inspelning blinkar inte | Tiden som räknas upp visar redan att det spelar in; lugnare |
+| 2026-12-21 | typing-extensions (PSF-2.0) godkänns som beroende till pywebview | Tillåtande licens; George sa ja |
+| 2026-12-21 | Exe-filen i fas 7 öppnar fönstret direkt; kommandona finns kvar för felsökning | George valde rekommendationen |
+| 2026-12-21 | Resten av fas 6 i ordningen: export, mallredigerare, ordlistor, ikon i aktivitetsfältet, Ctrl+Alt+M, notiser | George valde rekommendationen |
+| 2026-12-21 | Namn hittas var som helst i mötet, inte bara de första två minuterna. "Jag heter X" och "mitt namn är X" räknas överallt. "Det här är X", "det är X", "jag är X" och "X här" räknas bara först i en mening (efter en hälsning som "hej" eller "okej"), eftersom de annars kan handla om någon annan | Ska fungera när inspelningen startar mitt i mötet eller någon kommer in senare (George) |
+| 2026-12-21 | Ljud från andra appar i datorljudet ("daddy cool"): ingen ändring | George valde att låta det vara |
+| 2026-12-21 | Export: PDF sparas direkt av WebView2 (`PrintToPdfAsync`), via en Spara som-ruta som börjar i Dokument, och det som exporteras är dokumentet i den öppna fliken. Anteckningarna tar med transkriptet | George valde rekommendationerna. Inget extra bibliotek för PDF, samma utseende på alla datorer |
+| 2026-12-21 | python-docx 1.2 (MIT) för Word, med lxml (BSD) | Står i PLAN.md |
+| 2026-12-21 | Kopiera till Notion lägger Markdown i urklipp från sidan (`navigator.clipboard`) | Notion gör om Markdown till rubriker, listor och tabeller när man klistrar in |
+| 2026-12-21 | Exportmenyn byggs med popover, `commandfor` och `focusgroup` enligt modern-web-guidance, med pilknappar för hand om WebView2 saknar focusgroup | Inbyggt beteende för att stänga och flytta fokus; inget bibliotek |
+| 2026-12-21 | Fönstret sparas i `Api._window` (privat) | pywebview ger sidan tillgång till alla publika attribut; ett publikt fönsterobjekt gav oändlig rekursion och hade gett sidan mer än den behöver |
+| 2026-12-21 | `moteinspelaren export` klarar bara Markdown och Word | PDF kräver fönstret |

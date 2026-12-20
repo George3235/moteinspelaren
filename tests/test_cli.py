@@ -15,9 +15,13 @@ def test_hardware_prints_tier(capsys):
     assert "Föreslagen nivå" in capsys.readouterr().out
 
 
-def test_unbuilt_command_says_which_phase(capsys):
-    assert cli.main(["export"]) == 1
-    assert "fas 6" in capsys.readouterr().out
+def test_export_writes_word_and_warns_it_is_never_deleted(tmp_path, capsys):
+    assert cli.main(["export"]) == 1  # nothing to export yet
+    folder = meetings.new_meeting("samtal")
+    (folder / "anteckningar.md").write_text("# Möte\nBeslut: Ja. [00:00:01]\n", "utf-8")
+    assert cli.main(["export", "--till", str(tmp_path)]) == 0
+    assert len(list(tmp_path.glob("Mötesanteckningar *.docx"))) == 1
+    assert "raderar inte" in capsys.readouterr().out
 
 
 def test_models_list_does_not_download(tmp_path, monkeypatch, capsys):

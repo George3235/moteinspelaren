@@ -6,11 +6,13 @@ import msvcrt
 import os
 import sys
 import time
+from pathlib import Path
 
 from moteinspelaren import (
     __version__,
     diarize,
     downloads,
+    export,
     hardware,
     llm,
     meetings,
@@ -34,9 +36,6 @@ USER_ERRORS = (
     templates.TemplateError,
 )
 MEETING_HELP = "Mötets id, t.ex. 2026-12-19_1830. Standard: senaste."
-NOT_BUILT = {
-    "export": ("Exportera dokumenten.", 6),
-}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -50,6 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True, metavar="kommando")
 
+    commands.add_parser("app", help="Öppna fönstret.")
     commands.add_parser("hardware", help="Visa datorns minne och föreslagen nivå.")
 
     models = commands.add_parser("models", help="Visa eller ladda ner modeller och program.")
@@ -94,6 +94,14 @@ def main(argv: list[str] | None = None) -> int:
     rename.add_argument("nytt", nargs="?", help='T.ex. "Anna Ek". Utelämna för att se förslag.')
     rename.add_argument("--mote", help=MEETING_HELP)
 
+    out = commands.add_parser("export", help="Spara ett dokument som Markdown eller Word.")
+    out.add_argument("mote", nargs="?", help=MEETING_HELP)
+    out.add_argument("--dokument", choices=list(export.KINDS), default="anteckningar")
+    out.add_argument(
+        "--format", choices=["md", "docx"], default="docx", help="PDF: använd fönstret."
+    )
+    out.add_argument("--till", type=Path, help="Mapp att spara i. Standard: Dokument.")
+
     docs = commands.add_parser("summarize", help="Skriv mötesanteckningar och sammanfattning.")
     chain = commands.add_parser(
         "process", help="Kör alla steg som inte är klara och radera ljudet."
@@ -108,11 +116,14 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument("--narvarande", help='Vilka som var med, t.ex. "Anna Ek, Bertil".')
     chain.add_argument("--antal", type=int, choices=range(1, 21), metavar="1-20")
 
-    for name, (help_text, _) in NOT_BUILT.items():
-        commands.add_parser(name, help=help_text)
-
     args = parser.parse_args(argv)
     retention.purge_expired()  # the 15-day rule is checked whenever the app is used
+    if args.command == "app":
+        _start_log()
+        from moteinspelaren import app  # the window library is only loaded when needed
+
+        app.run()
+        return 0
     if args.command == "hardware":
         return show_hardware()
     if args.command == "models":
@@ -133,9 +144,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "summarize":
             return summarize_command(*options)
         return process_command(*options, args.antal)
+    if args.command == "export":
+        return export_command(args.mote, args.dokument, args.format, args.till)
     if args.command == "rename":
         return rename_command(args.mote, args.gammalt, args.nytt)
-    print(f"Inte byggt än (fas {NOT_BUILT[args.command][1]}).")
+    parser.print_help()
     return 1
 
 
@@ -206,7 +219,7 @@ def record_command(mode: str, template_name: str | None = None, count: int | Non
         print(error if isinstance(error, RecordingError) else DEVICE_ERROR)
         meetings.remove_if_empty(folder)
         return 1
-    print('Tips: låt alla säga sitt namn i början ("Hej, det här är Anna").')
+    print('Tips: låt alla säga sitt namn, till exempel "Hej, det här är Anna".')
     if mode == "samtal":
         print("Tips: använd hörlurar, annars hamnar de andras röster två gånger.")
         print("Ställ ljudutgången i Discord, WhatsApp eller Messenger på Standard och byt")
@@ -294,6 +307,27 @@ def diarize_command(meeting_id: str | None, count: int | None) -> int:
         return 1
     print(f"\n\nKlart på {_clock(time.monotonic() - started)}.")
     _print_speakers(folder)
+    return 0
+
+
+def export_command(meeting_id: str | None, kind: str, fmt: str, folder_to: Path | None) -> int:
+    folder = meetings.find(meeting_id) if meeting_id else meetings.latest(export.KINDS[kind])
+    if folder is None:
+        print("Hittade inget möte med det dokumentet.")
+        return 1
+    target_dir = folder_to or Path.home() / "Documents"
+    path = target_dir / export.file_name(folder, kind, fmt)
+    try:
+        text = export.document(folder, kind)
+        (export.write_markdown if fmt == "md" else export.write_docx)(text, path)
+    except export.ExportError as error:
+        print(error)
+        return 1
+    except OSError:
+        print("Filen gick inte att spara. Finns mappen, och är filen stängd i Word?")
+        return 1
+    print(f"Sparade {path}")
+    print("Appen raderar inte filen. Radera den själv när protokollet är justerat.")
     return 0
 
 
