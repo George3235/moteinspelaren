@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
+from moteinspelaren import paths
 from moteinspelaren.tiers import Tier
 
 CHUNK = 1024 * 1024
@@ -42,6 +43,12 @@ class ManifestFile:
 def load_manifest() -> list[ManifestFile]:
     text = files("moteinspelaren").joinpath("manifest.toml").read_text("utf-8")
     return [ManifestFile(**entry) for entry in tomllib.loads(text)["file"]]
+
+
+def installed_path(file_id: str) -> Path:
+    """Where a manifest file lives once downloaded (it may not be there yet)."""
+    item = next(f for f in load_manifest() if f.id == file_id)
+    return paths.data_dir() / item.path
 
 
 def files_for_tier(tier: Tier) -> list[ManifestFile]:

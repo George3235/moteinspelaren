@@ -18,6 +18,12 @@ KB-Whisper small and large (ggml), KBLab, National Library of Sweden
   License: Apache-2.0. Source: https://huggingface.co/KBLab
 Silero VAD v6.2.0 (ggml conversion for whisper.cpp)
   License: MIT. Source: https://huggingface.co/ggml-org/whisper-vad
+pyannote segmentation 3.0 (CNRS), ONNX conversion by sherpa-onnx
+  License: MIT. Source: https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0
+  (original: https://huggingface.co/pyannote/segmentation-3.0)
+3D-Speaker CAM++ speaker embedding, VoxCeleb (Alibaba DAMO Academy)
+  License: Apache-2.0. Source: https://github.com/modelscope/3D-Speaker
+  (ONNX file from https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models)
 
 Python packages
 ---------------
@@ -30,6 +36,8 @@ comtypes
   License: MIT. Source: https://github.com/enthought/comtypes
 PyAudioWPatch (bundles PortAudio, MIT)
   License: Apache-2.0. Source: https://github.com/s0d3s/PyAudioWPatch
+sherpa-onnx 2.0.4 and sherpa-onnx-core (bundles ONNX Runtime, MIT)
+  License: Apache-2.0. Source: https://github.com/k2-fsa/sherpa-onnx
 
 Development tools (not shipped)
 -------------------------------

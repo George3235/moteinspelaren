@@ -62,11 +62,14 @@ def remove_if_empty(folder: Path) -> None:
     folder.rmdir()
 
 
-def latest() -> Path | None:
-    """The newest meeting with audio. Names start with the date, so they sort by time."""
+def latest(having: str = "mic.wav") -> Path | None:
+    """The newest meeting that has the file `having` (audio by default).
+
+    Names start with the date, so they sort by time.
+    """
     if not meetings_dir().exists():
         return None
-    folders = sorted(p for p in meetings_dir().iterdir() if (p / "mic.wav").exists())
+    folders = sorted(p for p in meetings_dir().iterdir() if (p / having).exists())
     return folders[-1] if folders else None
 
 

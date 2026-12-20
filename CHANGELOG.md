@@ -1,5 +1,13 @@
 # Ändringslogg
 
+## [Opublicerad] – fas 4: Talare
+
+- Kommandot `diarize` ger varje replik en talare med sherpa-onnx (pyannote segmentation 3.0 och 3D-Speaker CAM++), helt på processorn och utan PyTorch.
+- I läget Samtal blir en enda röst på mikrofonen "Du". Övriga heter "Talare 1, 2 …". `--antal` anger hur många som talade.
+- Kommandot `rename` döper om en talare i hela transkriptet, med förslag från `styrelse.txt`.
+- Två nya modeller i nedladdningen (36 MB) med SHA-256-kontroll.
+- `meta.json` får steget `talare`.
+
 ## [Opublicerad] – fas 3: Transkribering
 
 - Kommandot `transcribe` gör om ett mötes spår till text med whisper.cpp, KB-Whisper och Silero VAD. Vulkan på grafikkortet först, processorn som reserv (`--cpu` tvingar processorn).

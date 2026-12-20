@@ -50,13 +50,8 @@ class Segment:
         }
 
 
-def _installed_path(file_id: str) -> Path:
-    item = next(f for f in downloads.load_manifest() if f.id == file_id)
-    return paths.data_dir() / item.path
-
-
 def whisper_exe(gpu: bool) -> Path:
-    folder = _installed_path(f"whisper-{'vulkan' if gpu else 'cpu'}").with_suffix("")
+    folder = downloads.installed_path(f"whisper-{'vulkan' if gpu else 'cpu'}").with_suffix("")
     exe = folder / "whisper-cli.exe"
     if not exe.exists():
         raise TranscribeError("whisper.cpp saknas. Kör: moteinspelaren models download")
@@ -64,7 +59,7 @@ def whisper_exe(gpu: bool) -> Path:
 
 
 def model_path(tier: Tier) -> Path:
-    path = _installed_path(MODEL_FOR_TIER[tier])
+    path = downloads.installed_path(MODEL_FOR_TIER[tier])
     if not path.exists():
         raise TranscribeError(f"Modellen saknas. Kör: moteinspelaren models download --tier {tier}")
     return path
@@ -86,7 +81,7 @@ def run_whisper(exe: Path, model: Path, wav: Path, out: Path, progress) -> bool:
         return os.path.relpath(path, root)
 
     args = [str(exe), "-m", rel(model), "-l", "sv", "-f", rel(wav)]
-    args += ["--vad", "-vm", rel(_installed_path("silero-vad"))]
+    args += ["--vad", "-vm", rel(downloads.installed_path("silero-vad"))]
     args += ["-t", str(min(os.cpu_count() or 4, 8))]
     args += ["-ojf", "-of", rel(out.with_suffix("")), "-np", "-pp"]  # -ojf: token times
     # stdout carries the transcript text, so it is thrown away and never logged.
@@ -208,7 +203,18 @@ def _remove_leftovers(folder: Path) -> None:
 
 
 def _save(folder: Path, model: str, segments: list[Segment]) -> None:
-    data = {"modell": model, "segment": [s.to_json() for s in segments]}
+    write_transcript(folder, {"modell": model, "segment": [s.to_json() for s in segments]})
+
+
+def read_transcript(folder: Path) -> dict:
+    path = folder / TRANSCRIPT
+    if not path.exists():
+        raise TranscribeError("Mötet har inget transkript än. Kör: moteinspelaren transcribe")
+    return json.loads(path.read_text("utf-8"))
+
+
+def write_transcript(folder: Path, data: dict) -> None:
+    # Write to a temp file first so a crash never leaves half a transcript.
     temp = folder / (TRANSCRIPT + ".tmp")
     temp.write_text(json.dumps(data, ensure_ascii=False, indent=1), "utf-8")
     temp.replace(folder / TRANSCRIPT)

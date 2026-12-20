@@ -64,7 +64,7 @@ Appen skrivs i Python, men de tunga AI-delarna är färdiga program som appen an
 | Tal till text | whisper.cpp, Vulkan- och CPU-version | Vulkan fungerar på AMD, NVIDIA och Intel. Inget PyTorch behövs. Det finns ingen officiell färdig Vulkan-version för Windows, så **vi bygger den själva från officiell källkod i GitHub Actions**. |
 | Svensk modell | KB-Whisper (KBLab), ggml-format | Finns färdig för whisper.cpp i alla storlekar. small q5_0: 175 MB, large q5_0: 1,08 GB, large full: 3,1 GB. Apache 2.0. |
 | Tystnadsfilter | Silero VAD (inbyggt i whisper.cpp, `--vad`) | Hoppar över tystnad: snabbare och mindre risk att Whisper hittar på text. |
-| Talare | diarize (Apache 2.0, CPU, inget konto) | Körs på båda spåren. Paketet är nytt (v0.1.2), så en **reserv som inte kräver konto** väljs efter test i fas 4, till exempel senko eller sherpa-onnx. pyannote används inte, eftersom det kräver ett Hugging Face-konto. |
+| Talare | sherpa-onnx (Apache 2.0, CPU, inget konto) med pyannote segmentation 3.0 (MIT) och 3D-Speaker CAM++ (Apache 2.0) | Körs på varje spår för sig. Ersätter diarize och senko, som båda kräver PyTorch (beslut 2026-12-20, Q67). Modellerna hämtas från kopior som inte kräver Hugging Face-konto. |
 | Språkmodell | llama.cpp (`llama-server`), officiell Vulkan- och CPU-version | Följer med appen, så användaren behöver inte installera Ollama. Lyssnar **bara på 127.0.0.1** på en slumpad port. Svar i JSON styrs med JSON-schema/grammatik. |
 | Språkmodellfiler | GGUF, bara med tillåtande licens (Apache 2.0/MIT) | Kandidater att testa i fas 5: Qwen3 4B/8B/14B, EuroLLM-9B och Mistral NeMo 12B. Kontrollera licensen för varje fil innan den används. Gemma och Llama används inte, eftersom deras licenser har egna villkor. |
 | Gränssnitt | pywebview + HTML/CSS/JS | Notion-lik design utan Electron. Använder WebView2, som installationsprogrammet installerar om det saknas (Windows 10). |
@@ -286,8 +286,8 @@ Skills som används och när står i CLAUDE.md. I korthet: Matt Pococks skills (
    - Klart när: ett 10 minuter långt WhatsApp-samtal spelas in, båda spåren hörs, de är i synk inom 0,1 s, appen använder under 5 % av processorn, ett byte av hörlurar mitt i tappar högst 2 s ljud, och ett fysiskt möte spelas in i det andra läget.
 3. **Transkribering**: whisper.cpp med KB-Whisper och VAD på varje spår. Whisper får ingen startprompt. Ett filter tar bort kända påhittade fraser ("Tack för att ni tittade" o.d.), och ekofiltret tar bort dubbla mikrofonrader. Resultatet blir JSON med tidsstämplar, och spåren slås ihop i tidsordning.
    - Klart när: ett 60 minuter långt möte transkriberas på varje nivå med mätt tid, felprocenten (WER) är mätt på 5 minuter som rättats för hand (KB-Whisper small q5_0, large q5_0 och large full), och ekofiltret är testat på en inspelning gjord med högtalare.
-4. **Talare**: diarize på båda spåren. En enda röst på mikrofonen i Samtal-läget blir "Du". Talare kan döpas om, med förslag från styrelselistan. En reserv utan konto testas och väljs.
-   - Klart när: ett testsamtal med 3 personer och ett fysiskt testmöte med 3 personer får rätt talare på minst 9 av 10 rader.
+4. **Talare**: sherpa-onnx på båda spåren. En enda röst på mikrofonen i Samtal-läget blir "Du". Talare kan döpas om, med förslag från styrelselistan. Kommandot `rename` döper om talare tills gränssnittet finns.
+   - Klart när: ett testsamtal och ett fysiskt testmöte med minst 3 talare får rätt talare på minst 9 av 10 rader. Mäts på en riksdagsdebatt med kända talartider (Q72).
 5. **Dokument och bearbetningskedja**: `llama-server` startas på 127.0.0.1 med slumpad port och stängs efteråt. Transkriptet delas i bitar på cirka 10 minuter. Varje bit blir JSON (punkter, beslut, att-göra med tidsstämpel) styrt av ett JSON-schema, och bitarna slås ihop till de två dokumenten enligt vald mall. Mallsystemet med standardmallen Styrelsemöte. Hela kedjan körs automatiskt med sparpunkter per steg. Ljudet raderas när alla steg lyckats, och 15-dagarsraderingen läggs till. Jämför 2–3 språkmodeller med tillåtande licens per nivå.
    - Klart när: båda dokumenten skapas för testmötet på varje nivå, varje beslut och att-göra har en tidsstämpel, inga namn eller datum är påhittade (kontrollerat mot styrelselistan och transkriptet), slang i transkriptet blir vanlig svenska i dokumenten, ljudet raderas efter en lyckad körning men inte efter en misslyckad, 15-dagarsraderingen är testad med fejkad klocka, och ett riktigt möte kan bearbetas helt från kommandoraden.
 6. **Gränssnitt och export**: möteslista med nedräkning till radering, inspelningsknapp med timer, val av läge och mall, knappen Känslig punkt, flikarna Sammanfattning, Anteckningar och Transkript, redigering, namnbyte på talare, redigerare för mallar, ordlista och styrelselista med närvaro, export (Markdown, DOCX, PDF via WebView2) med varningen om exporterade filer, Kopiera till Notion, GDPR-paketet, ikon i aktivitetsfältet, Ctrl+Alt+M och Windows-meddelanden.
@@ -353,8 +353,8 @@ Den största risken är ljudet, inte AI:n. Dåligt eller dubbelt ljud ger dålig
 | Små språkmodeller skriver dålig svenska eller missar beslut | Test av 2–3 modeller per nivå i fas 5. Tidsstämplarna gör fel lätta att hitta. Alla dokument märks som utkast. |
 | Slang tolkas fel | Ordlistan med förklaringar. Transkriptet är ordagrant så att man kan kontrollera. |
 | Vulkan-drivrutinen saknas eller är trasig | Automatisk övergång till CPU-versionen med ett tydligt meddelande. |
-| Talaruppdelningen blir fel med många talare | diarize räknar sämre över 7 talare. En styrelse på 3–8 personer klarar sig oftast, och namnbytet rättar resten. En reserv väljs i fas 4. |
-| diarize är nytt och kan sluta underhållas | Versionen låses, och reserven utan konto väljs i fas 4. |
+| Talaruppdelningen blir fel med många talare | Samma person kan delas upp i två talare. Ange antalet med `--antal` om du vet det, och namnbytet rättar resten. |
+| sherpa-onnx kan sluta underhållas | Versionen och modellerna är låsta, och modellerna är vanliga ONNX-filer. |
 | Underlaget raderas innan protokollet är justerat | Nedräkning och ett meddelande 3 dagar innan. Användaren kan exportera själv. |
 | Någon misstänker att appen skickar data | Öppen källkod, ingen nätverkstrafik utan knapptryck, och README förklarar hur man kan kontrollera det. |
 
@@ -372,7 +372,7 @@ Den största risken är ljudet, inte AI:n. Dåligt eller dubbelt ljud ger dålig
 - whisper.cpp (byggs med `-DGGML_VULKAN=1`): https://github.com/ggml-org/whisper.cpp
 - llama.cpp, officiella versioner med Vulkan: https://github.com/ggml-org/llama.cpp/releases
 - PyAudioWPatch: https://github.com/s0d3s/PyAudioWPatch
-- diarize: https://pypi.org/project/diarize/
+- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
 - Inno Setup: https://jrsoftware.org/isinfo.php
 - Notion, AI-mötesanteckningar: https://www.notion.com/help/ai-meeting-notes
 - IMY, Integritetsskyddsmyndigheten (vägledning för föreningar): https://www.imy.se

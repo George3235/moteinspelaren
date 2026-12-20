@@ -27,3 +27,8 @@ Svenska begrepp i appen och planen, och vad de heter i koden.
 | Eko, ekofilter | `drop_echo()` | Mikrofonen hör högtalarna, så samma rad kommer två gånger |
 | Ordlista, styrelselista | `ordlista.txt`, `styrelse.txt` | Används av språkmodellen i fas 5, inte av Whisper |
 | Felprocent | WER, `scripts/wer.py` | Andel fel ord jämfört med en handrättad text |
+| Talare, talaruppdelning | `talare` i transkript.json, `diarize_meeting()` | Vem som säger vad. "Talare 1, 2 …" eller "Du" |
+| Du | `YOU` | Den enda rösten på mikrofonen i läget Samtal |
+| Namnbyte | `rename()`, `namn` i transkript.json | Ge "Talare 2" ett riktigt namn |
+| Talartur | `Turn` | En tid då en röst hörs på ett spår |
+| Röstavtryck | embedding (CAM++) | Siffror som beskriver en röst, används för att gruppera talare |

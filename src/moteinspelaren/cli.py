@@ -7,13 +7,13 @@ import os
 import sys
 import time
 
-from moteinspelaren import __version__, downloads, hardware, meetings, paths, transcribe
+from moteinspelaren import __version__, diarize, downloads, hardware, meetings, paths, transcribe
 from moteinspelaren.recording import TICK_S, Recorder, RecordingError
 from moteinspelaren.tiers import GIB, Tier, suggest_tier
 
 # Commands that later phases fill in: name -> (help text, phase).
+MEETING_HELP = "Mötets id, t.ex. 2026-12-19_1830. Standard: senaste."
 NOT_BUILT = {
-    "diarize": ("Dela upp texten per talare.", 4),
     "summarize": ("Skriv mötesanteckningar och sammanfattning.", 5),
     "export": ("Exportera dokumenten.", 6),
 }
@@ -47,11 +47,24 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     trans = commands.add_parser("transcribe", help="Gör om en inspelning till text.")
-    trans.add_argument(
-        "mote", nargs="?", help="Mötets id, t.ex. 2026-12-19_1830. Standard: senaste."
-    )
+    trans.add_argument("mote", nargs="?", help=MEETING_HELP)
     trans.add_argument("--niva", choices=[t.value for t in Tier], help="Standard: föreslagen nivå.")
     trans.add_argument("--cpu", action="store_true", help="Använd inte grafikkortet.")
+
+    speakers = commands.add_parser("diarize", help="Dela upp texten per talare.")
+    speakers.add_argument("mote", nargs="?", help=MEETING_HELP)
+    speakers.add_argument(
+        "--antal",
+        type=int,
+        choices=range(1, 21),
+        metavar="1-20",
+        help="Hur många som talade, om du vet det.",
+    )
+
+    rename = commands.add_parser("rename", help="Ge en talare ett namn.")
+    rename.add_argument("gammalt", nargs="?", help='T.ex. "Talare 2". Utelämna för att se talarna.')
+    rename.add_argument("nytt", nargs="?", help='T.ex. "Anna Ek". Utelämna för att se förslag.')
+    rename.add_argument("--mote", help=MEETING_HELP)
 
     for name, (help_text, _) in NOT_BUILT.items():
         commands.add_parser(name, help=help_text)
@@ -66,6 +79,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "transcribe":
         _start_log()
         return transcribe_command(args.mote, args.niva, args.cpu)
+    if args.command == "diarize":
+        _start_log()
+        return diarize_command(args.mote, args.antal)
+    if args.command == "rename":
+        return rename_command(args.mote, args.gammalt, args.nytt)
     print(f"Inte byggt än (fas {NOT_BUILT[args.command][1]}).")
     return 1
 
@@ -201,6 +219,53 @@ def transcribe_command(meeting_id: str | None, tier_value: str | None, cpu: bool
     seconds = time.monotonic() - started
     print(f"\n\nKlart: {len(segments)} repliker sparade i {folder / transcribe.TRANSCRIPT}")
     print(f"Tid: {_clock(seconds)} för {_clock(meta['langd_s'])} ljud.")
+    return 0
+
+
+def diarize_command(meeting_id: str | None, count: int | None) -> int:
+    folder = meetings.find(meeting_id) if meeting_id else meetings.latest(transcribe.TRANSCRIPT)
+    if folder is None:
+        print("Hittade ingen inspelning.")
+        return 1
+    print(f"Delar upp {folder.name} per talare.")
+    started = time.monotonic()
+    try:
+        lines = diarize.diarize_meeting(folder, count, progress=_print_track_progress)
+    except diarize.DiarizeError as error:
+        print(f"\n{error}")
+        return 1
+    print(f"\n\nKlart på {_clock(time.monotonic() - started)}.")
+    labels = list(dict.fromkeys(line["talare"] for line in lines))
+    for label in labels:
+        print(f"  {label}: {sum(line['talare'] == label for line in lines)} repliker")
+    if labels:
+        print(f'Döp om en talare: moteinspelaren rename "{labels[0]}" "Namn"')
+    return 0
+
+
+def rename_command(meeting_id: str | None, old: str | None, new: str | None) -> int:
+    folder = meetings.find(meeting_id) if meeting_id else meetings.latest(transcribe.TRANSCRIPT)
+    if folder is None:
+        print("Hittade ingen inspelning.")
+        return 1
+    try:
+        if old and new:
+            diarize.rename(folder, old, new)
+            print(f"{old} heter nu {new.strip()} i hela transkriptet.")
+            return 0
+        shown = diarize.speakers(transcribe.read_transcript(folder))
+    except (diarize.DiarizeError, transcribe.TranscribeError) as error:
+        print(error)
+        return 1
+    if not shown:
+        print("Mötet har inga talare än. Kör: moteinspelaren diarize")
+        return 1
+    print(f"Talare i {folder.name}:")
+    for label, name in shown.items():
+        print(f"  {label}" + (f" = {name}" if name != label else ""))
+    if old:
+        suggestions = diarize.board_names(paths.data_dir())
+        print("Förslag från styrelse.txt: " + (", ".join(suggestions) or "inga (filen saknas)"))
     return 0
 
 

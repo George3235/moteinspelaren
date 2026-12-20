@@ -1,6 +1,6 @@
 # Arkitektur
 
-Läget efter fas 2. Filen uppdateras i varje fas.
+Läget efter fas 4. Filen uppdateras i varje fas.
 
 ```mermaid
 flowchart LR
@@ -13,6 +13,9 @@ flowchart LR
     cli --> transcribe[transcribe.py<br>whisper-cli per spår]
     transcribe --> filters[filters.py<br>påhitt och eko]
     transcribe --> downloads
+    cli --> diarize[diarize.py<br>sherpa-onnx per spår]
+    diarize --> transcribe
+    diarize --> downloads
     recording --> audio[audio.py<br>16 kHz mono, synk]
     recording --> devices[devices.py<br>Windows standardenheter]
     recording --> meetings[meetings.py<br>mötesmapp + meta.json]
@@ -29,10 +32,13 @@ flowchart LR
 | `recording.py` | Öppnar mikrofon och datorljud (WASAPI-loopback) med PyAudioWPatch, skriver WAV-spåren, hanterar paus och byte av ljudenhet. `PyAudioBackend` byts mot en påhittad i testerna. |
 | `devices.py` | Frågar Windows (MMDevice via comtypes) vilka ljudenheter som är standard, så att ett byte märks mitt i en inspelning. |
 | `transcribe.py` | Kör `whisper-cli.exe` på varje spår (Vulkan först, CPU som reserv), läser dess JSON, filtrerar, slår ihop i tidsordning och sparar `transkript.json`. Whispers egen JSON raderas direkt, så transkriptet bara finns på ett ställe. stdout från whisper (som innehåller texten) kastas. |
+| `diarize.py` | Kör sherpa-onnx (pyannote segmentation + CAM++-röstavtryck) på varje spår och ger varje replik den talare som hörs mest under repliken. En enda röst på mikrofonen i Samtal blir "Du". Döper om talare: namnen sparas som `"namn": {"Talare 1": "Anna Ek"}` i `transkript.json`, så etiketten på varje replik ändras aldrig. |
 | `filters.py` | Rena funktioner: tar bort kända påhittade rader och ekorader på mikrofonen. |
 | `audio.py` | Rena funktioner: omvandling till 16 kHz mono, synk mot inspelningsklockan, nivåmätare. |
 | `meetings.py` | Skapar mötesmappen och läser och skriver `meta.json` (säker skrivning via temporär fil). |
 | `paths.py` | Var data ligger. `MOTEINSPELAREN_HOME` ändrar platsen i tester. |
+
+`transcribe.py` äger också läsning och skrivning av `transkript.json` (`read_transcript`, `write_transcript`), som `diarize.py` använder.
 
 Internet används bara av `downloads.py`, och bara när användaren kör `models download`.
 
@@ -41,7 +47,7 @@ Internet används bara av `downloads.py`, och bara när användaren kör `models
 ```
 %LOCALAPPDATA%\Moteinspelaren\
   bin\       whisper-v1.9.6-b2-cpu, whisper-v1.9.6-b2-vulkan, llama-b13492-cpu, llama-b13492-vulkan
-  modeller\  KB-Whisper och Silero VAD
+  modeller\  KB-Whisper, Silero VAD, pyannote segmentation och CAM++
   moten\
     2026-12-19_1830\  mic.wav, system.wav, meta.json, transkript.json
   loggar\    moteinspelaren.log (bara tekniska händelser)

@@ -1,6 +1,6 @@
 import pytest
 
-from moteinspelaren import cli
+from moteinspelaren import cli, meetings, transcribe
 
 
 def test_help_works(capsys):
@@ -16,8 +16,8 @@ def test_hardware_prints_tier(capsys):
 
 
 def test_unbuilt_command_says_which_phase(capsys):
-    assert cli.main(["diarize"]) == 1
-    assert "fas 4" in capsys.readouterr().out
+    assert cli.main(["summarize"]) == 1
+    assert "fas 5" in capsys.readouterr().out
 
 
 def test_models_list_does_not_download(tmp_path, monkeypatch, capsys):
@@ -30,3 +30,24 @@ def test_models_list_does_not_download(tmp_path, monkeypatch, capsys):
 def test_transcribe_without_recordings_says_so(capsys):
     assert cli.main(["transcribe"]) == 1
     assert "Hittade ingen inspelning" in capsys.readouterr().out
+
+
+def test_diarize_without_recordings_says_so(capsys):
+    assert cli.main(["diarize"]) == 1
+    assert "Hittade ingen inspelning" in capsys.readouterr().out
+
+
+def test_rename_lists_speakers_then_renames(capsys):
+    folder = meetings.new_meeting("fysiskt")
+    line = {"start_s": 0, "slut_s": 1, "spar": "mic", "text": "hej", "talare": "Talare 1"}
+    transcribe.write_transcript(folder, {"modell": "test", "segment": [line]})
+    assert cli.main(["rename"]) == 0
+    assert "Talare 1" in capsys.readouterr().out
+    assert cli.main(["rename", "Talare 1", "Anna Ek"]) == 0
+    assert cli.main(["rename"]) == 0
+    assert "Talare 1 = Anna Ek" in capsys.readouterr().out
+
+
+def test_diarize_refuses_an_impossible_speaker_count():
+    with pytest.raises(SystemExit):
+        cli.main(["diarize", "--antal", "0"])

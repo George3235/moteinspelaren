@@ -2,7 +2,7 @@
 
 Spelar in föreningens styrelsemöten och skriver svenska mötesanteckningar, en sammanfattning och att-göra-listor. Allt körs på din egen dator. Inget ljud och ingen text lämnar den.
 
-> **Status:** under utveckling, fas 3 av 7. Appen kan spela in och skriva ut vad som sades, men ännu inte skriva anteckningar. Se [PLAN.md](PLAN.md).
+> **Status:** under utveckling, fas 4 av 7. Appen kan spela in, skriva ut vad som sades och visa vem som sa det, men ännu inte skriva anteckningar. Se [PLAN.md](PLAN.md).
 
 ## Varför
 
@@ -43,6 +43,17 @@ uv run moteinspelaren transcribe 2026-12-19_1830 --niva mellan --cpu
 
 Texten sparas som `transkript.json` i mötesmappen. Whisper skriver ordagrant det som sägs och får ingen ordlista, så namn kan bli felstavade i transkriptet. Namnen rättas senare av språkmodellen (fas 5) med hjälp av `styrelse.txt` och `ordlista.txt` i `%LOCALAPPDATA%\Moteinspelaren`, ett namn eller ord per rad (gärna med förklaring: `käka = äta`).
 
+Dela sedan upp texten per talare och ge talarna namn:
+
+```powershell
+uv run moteinspelaren diarize              # eller: diarize 2026-12-19_1830 --antal 5
+uv run moteinspelaren rename               # visar talarna
+uv run moteinspelaren rename "Talare 2"    # visar förslag från styrelse.txt
+uv run moteinspelaren rename "Talare 2" "Anna Ek"
+```
+
+Varje replik får en talare. I läget Samtal heter du själv "Du" om bara en röst hörs i mikrofonen; alla andra blir "Talare 1, 2 …". Om du vet hur många som var med kan du ange det med `--antal`, annars räknar programmet ut det. Samma person kan ibland delas upp i två talare; ge då båda samma namn. Namnen sparas i `transkript.json` och gäller i hela transkriptet.
+
 `hardware` visar datorns minne och föreslår en nivå. `models download` hämtar de program och modeller som nivån behöver till `%LOCALAPPDATA%\Moteinspelaren` och kontrollerar varje fil med SHA-256.
 
 | Nivå | Dator | Tal till text | Nedladdning |
@@ -77,6 +88,8 @@ uv run ruff check .
 | Transkribering av riksdagsdebatt, 60 min riktigt tal (UbU30, 13 aug 2026), ett spår | RX 7700 XT (Vulkan) | Lätt: 1 min 40 s. Stark: 3 min 47 s. 630–716 repliker |
 | Samma, bara processorn (`--cpu`, 8 trådar) | AMD Ryzen | Lätt: 6 min 31 s. Stark: 27 min 39 s |
 | Skillnad mot riksdagens protokoll, hela timmen (5 min-utdrag inom parentes) | | Lätt 25,0 % (30,4 %), Stark 21,2–21,5 % (25 %). Protokollet är redigerat (utfyllnadsord borttagna, "man" blir "de"), så Whisper gör färre fel än så. Riktig felprocent kräver en ordagrann handrättad text |
+| Talaruppdelning, riksdagsdebatten som fysiskt möte (60 min, ett spår, 5 talare + talmän) | AMD Ryzen, CPU | 4 min 57 s. 600 av 602 repliker hos rätt person (99,7 %). 7 talare hittades: de 5 ledamöterna och två talmän |
+| Samma debatt som samtal (en ledamot på mikrofonen, övriga på datorljudet) | AMD Ryzen, CPU | 4 min 53 s. 99,7 % rätt. Ledamoten på mikrofonen blev "Du" |
 | Inspelning, läget Samtal, 25 s | AMD Ryzen, Razer-headset | 0,19 % av processorn. Spåren 24,81 s och 24,80 s. Uppspelat tal hittas av whisper på rätt sekund |
 | Nedladdning av nivån Stark, fortsatt efter avbrott vid 1,8 av 3,1 GB | | 39 s |
 

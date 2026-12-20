@@ -57,6 +57,28 @@ path = "modeller/ggml-silero-v6.2.0.bin"
 tiers = ["latt", "mellan", "stark"]
 license = "MIT"
 
+# Speaker diarization (sherpa-onnx). Small and CPU-only, so every tier gets them.
+[[file]]
+# pyannote segmentation 3.0 (CNRS), converted to ONNX by sherpa-onnx; this copy
+# needs no Hugging Face account.
+id = "pyannote-segmentation"
+url = "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx"
+sha256 = "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079"
+size = 5992913
+path = "modeller/pyannote-segmentation-3.0.onnx"
+tiers = ["latt", "mellan", "stark"]
+license = "MIT"
+
+[[file]]
+# 3D-Speaker CAM++ voice fingerprints (Alibaba DAMO), trained on VoxCeleb.
+id = "campplus"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
+sha256 = "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5"
+size = 29596979
+path = "modeller/3dspeaker-campplus-voxceleb.onnx"
+tiers = ["latt", "mellan", "stark"]
+license = "Apache-2.0"
+
 [[file]]
 id = "kb-whisper-small-q5_0"
 url = "https://huggingface.co/KBLab/kb-whisper-small/resolve/3564d61a42fc210ceaa55a22a96dd64478959c78/ggml-model-q5_0.bin"
