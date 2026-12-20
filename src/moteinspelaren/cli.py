@@ -1,18 +1,18 @@
 """Command-line interface. User-facing text is Swedish."""
 
 import argparse
+import logging
 import msvcrt
 import os
 import sys
 import time
 
-from moteinspelaren import __version__, downloads, hardware, meetings, paths
+from moteinspelaren import __version__, downloads, hardware, meetings, paths, transcribe
 from moteinspelaren.recording import TICK_S, Recorder, RecordingError
 from moteinspelaren.tiers import GIB, Tier, suggest_tier
 
 # Commands that later phases fill in: name -> (help text, phase).
 NOT_BUILT = {
-    "transcribe": ("Gör om en inspelning till text.", 3),
     "diarize": ("Dela upp texten per talare.", 4),
     "summarize": ("Skriv mötesanteckningar och sammanfattning.", 5),
     "export": ("Exportera dokumenten.", 6),
@@ -46,6 +46,13 @@ def main(argv: list[str] | None = None) -> int:
         help="samtal = mikrofon + datorljud (standard), fysiskt = bara mikrofon.",
     )
 
+    trans = commands.add_parser("transcribe", help="Gör om en inspelning till text.")
+    trans.add_argument(
+        "mote", nargs="?", help="Mötets id, t.ex. 2026-12-19_1830. Standard: senaste."
+    )
+    trans.add_argument("--niva", choices=[t.value for t in Tier], help="Standard: föreslagen nivå.")
+    trans.add_argument("--cpu", action="store_true", help="Använd inte grafikkortet.")
+
     for name, (help_text, _) in NOT_BUILT.items():
         commands.add_parser(name, help=help_text)
 
@@ -56,6 +63,9 @@ def main(argv: list[str] | None = None) -> int:
         return models_command(args.action, args.tier)
     if args.command == "record":
         return record_command(args.lage)
+    if args.command == "transcribe":
+        _start_log()
+        return transcribe_command(args.mote, args.niva, args.cpu)
     print(f"Inte byggt än (fas {NOT_BUILT[args.command][1]}).")
     return 1
 
@@ -169,6 +179,45 @@ def _record_until_stopped(recorder: Recorder) -> None:
             recorder.pause(sensitive=True)
         print(f"\r{_status_line(recorder.elapsed_s, levels, recorder.paused)}", end="")
         time.sleep(TICK_S)
+
+
+def transcribe_command(meeting_id: str | None, tier_value: str | None, cpu: bool) -> int:
+    folder = meetings.find(meeting_id) if meeting_id else meetings.latest()
+    if folder is None or not (folder / "mic.wav").exists():
+        print("Hittade ingen inspelning att transkribera.")
+        return 1
+    info = hardware.detect()
+    tier = Tier(tier_value) if tier_value else suggest_tier(info.ram_bytes, info.max_vram_bytes)
+    print(f"Transkriberar {folder.name} med nivån {tier.label}.")
+    started = time.monotonic()
+    try:
+        segments = transcribe.transcribe_meeting(
+            folder, tier, gpu=bool(info.gpus) and not cpu, progress=_print_track_progress
+        )
+    except transcribe.TranscribeError as error:
+        print(f"\n{error}")
+        return 1
+    meta = meetings.read_meta(folder)
+    seconds = time.monotonic() - started
+    print(f"\n\nKlart: {len(segments)} repliker sparade i {folder / transcribe.TRANSCRIPT}")
+    print(f"Tid: {_clock(seconds)} för {_clock(meta['langd_s'])} ljud.")
+    return 0
+
+
+def _print_track_progress(track: str, percent: int) -> None:
+    print(f"\r{TRACK_LABELS[track]}: {percent} %   ", end="", flush=True)
+
+
+def _start_log() -> None:
+    """Technical events only. Never transcript text, names or audio (see CLAUDE.md)."""
+    folder = paths.data_dir() / "loggar"
+    folder.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        filename=folder / "moteinspelaren.log",
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        encoding="utf-8",
+    )
 
 
 def _clock(seconds: float) -> str:

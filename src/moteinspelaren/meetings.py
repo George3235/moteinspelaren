@@ -60,3 +60,26 @@ def remove_if_empty(folder: Path) -> None:
     """
     (folder / "meta.json").unlink(missing_ok=True)
     folder.rmdir()
+
+
+def latest() -> Path | None:
+    """The newest meeting with audio. Names start with the date, so they sort by time."""
+    if not meetings_dir().exists():
+        return None
+    folders = sorted(p for p in meetings_dir().iterdir() if (p / "mic.wav").exists())
+    return folders[-1] if folders else None
+
+
+def find(meeting_id: str) -> Path | None:
+    """The folder for a meeting id typed by the user; never a path outside moten."""
+    if Path(meeting_id).name != meeting_id or meeting_id in (".", ".."):
+        return None
+    folder = meetings_dir() / meeting_id
+    return folder if folder.is_dir() else None
+
+
+def set_step(folder: Path, step: str, status: str) -> None:
+    """Status per processing step: väntar, pågår, klar or misslyckades."""
+    meta = read_meta(folder)
+    meta.setdefault("steg", {})[step] = status
+    write_meta(folder, meta)

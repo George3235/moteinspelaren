@@ -20,3 +20,10 @@ Svenska begrepp i appen och planen, och vad de heter i koden.
 | Inspelare | `Recorder` | Startar, pausar och stoppar en inspelning |
 | Paus, känslig punkt | `pause(sensitive=…)`, `pauser` i meta.json | Tid som inte spelas in |
 | Inspelningsklocka | `Recorder.elapsed_s` | Inspelad tid utan pauser. Spåren följer den |
+| Transkript | `transkript.json`, `transcribe_meeting()` | Ordagrann text med tidsstämplar |
+| Replik | `Segment` (`start_s`, `slut_s`, `spar`, `text`) | En rad i transkriptet |
+| Steg, status per steg | `steg` i meta.json | `väntar`, `pågår`, `klar`, `misslyckades` |
+| Påhittad rad | `drop_hallucinations()` | Text som Whisper hittat på |
+| Eko, ekofilter | `drop_echo()` | Mikrofonen hör högtalarna, så samma rad kommer två gånger |
+| Ordlista, styrelselista | `ordlista.txt`, `styrelse.txt` | Används av språkmodellen i fas 5, inte av Whisper |
+| Felprocent | WER, `scripts/wer.py` | Andel fel ord jämfört med en handrättad text |

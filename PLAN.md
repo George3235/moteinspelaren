@@ -95,8 +95,8 @@ Appen skrivs i Python, men de tunga AI-delarna är färdiga program som appen an
 
 - **Transkriptet** återger ordagrant vad som sades, slang också. Ord från andra språk skrivs ner som de låter och översätts inte.
 - **Dokumenten** skrivs på vanlig, formell svenska. Språkmodellen tolkar vad slangen betyder och skriver om det.
-- **Ordlista** (valfri, redigeras i appen): namn, slangord, förkortningar och föreningens egna ord, gärna med förklaring ("käka = äta"). Den skickas till Whisper som startprompt (`--prompt`) och till språkmodellen som en del av instruktionerna.
-- **Styrelselista** (inställningar): namn och roller (ordförande, sekreterare, kassör …). Den används som ordlista till Whisper, för att snabbt döpa om "Talare 2" och som regel för språkmodellen: inga namn får användas som inte finns i listan eller i transkriptet. Vid varje möte bockar man för vilka som är med, så fylls Deltagare och Frånvarande i automatiskt.
+- **Ordlista** (valfri, redigeras i appen; till fas 6 som filen `ordlista.txt`, se beslut Q63): namn, slangord, förkortningar och föreningens egna ord, gärna med förklaring ("käka = äta"). Den skickas till språkmodellen som en del av instruktionerna. Whisper får den inte som startprompt, eftersom KB-Whisper då slutar dela upp texten i repliker (beslut 2026-12-19).
+- **Styrelselista** (inställningar; till fas 6 som filen `styrelse.txt`, se beslut Q63): namn och roller (ordförande, sekreterare, kassör …). Den används för att snabbt döpa om "Talare 2" och som regel för språkmodellen: inga namn får användas som inte finns i listan eller i transkriptet. Vid varje möte bockar man för vilka som är med, så fylls Deltagare och Frånvarande i automatiskt.
 
 ## De två dokumenten och mallarna
 
@@ -284,7 +284,7 @@ Skills som används och när står i CLAUDE.md. I korthet: Matt Pococks skills (
    - Klart när: `uv run moteinspelaren --help` fungerar, `moteinspelaren hardware` föreslår rätt nivå, och whisper.cpp transkriberar en svensk testfil både med Vulkan på grafikkortet och på processorn, med mätt tid för båda.
 2. **Inspelning**: lägena Samtal (mikrofon och datorljud som två spår) och Fysiskt möte (bara mikrofon). 16 kHz mono, sparat som WAV i en mapp per möte (Q55: ljudet raderas ändå efter bearbetningen, och FLAC-biblioteket soundfile är LGPL). Start, paus, Känslig punkt och stopp. Automatisk omstart av strömmen när ljudenheten byts.
    - Klart när: ett 10 minuter långt WhatsApp-samtal spelas in, båda spåren hörs, de är i synk inom 0,1 s, appen använder under 5 % av processorn, ett byte av hörlurar mitt i tappar högst 2 s ljud, och ett fysiskt möte spelas in i det andra läget.
-3. **Transkribering**: whisper.cpp med KB-Whisper och VAD på varje spår. Ordlistan och styrelselistan skickas som startprompt. Ett filter tar bort kända påhittade fraser ("Tack för att ni tittade" o.d.), och ekofiltret tar bort dubbla mikrofonrader. Resultatet blir JSON med tidsstämplar, och spåren slås ihop i tidsordning.
+3. **Transkribering**: whisper.cpp med KB-Whisper och VAD på varje spår. Whisper får ingen startprompt. Ett filter tar bort kända påhittade fraser ("Tack för att ni tittade" o.d.), och ekofiltret tar bort dubbla mikrofonrader. Resultatet blir JSON med tidsstämplar, och spåren slås ihop i tidsordning.
    - Klart när: ett 60 minuter långt möte transkriberas på varje nivå med mätt tid, felprocenten (WER) är mätt på 5 minuter som rättats för hand (KB-Whisper small q5_0, large q5_0 och large full), och ekofiltret är testat på en inspelning gjord med högtalare.
 4. **Talare**: diarize på båda spåren. En enda röst på mikrofonen i Samtal-läget blir "Du". Talare kan döpas om, med förslag från styrelselistan. En reserv utan konto testas och väljs.
    - Klart när: ett testsamtal med 3 personer och ett fysiskt testmöte med 3 personer får rätt talare på minst 9 av 10 rader.

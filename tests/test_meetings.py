@@ -51,3 +51,28 @@ def test_remove_if_empty_never_deletes_audio():
     (folder / "mic.wav").unlink()
     meetings.remove_if_empty(folder)
     assert not folder.exists()
+
+
+def test_latest_is_the_newest_meeting():
+    from datetime import datetime
+
+    for month in (1, 3):
+        newest = meetings.new_meeting("samtal", datetime(2026, month, 1, 18, 0))
+        (newest / "mic.wav").write_bytes(b"")
+    assert meetings.latest() == newest
+
+
+def test_latest_skips_folders_without_audio():
+    from datetime import datetime
+
+    with_audio = meetings.new_meeting("samtal", datetime(2026, 1, 1, 18, 0))
+    (with_audio / "mic.wav").write_bytes(b"")
+    meetings.new_meeting("samtal", datetime(2026, 3, 1, 18, 0))  # newer, but empty
+    assert meetings.latest() == with_audio
+
+
+def test_find_never_leaves_the_meetings_folder():
+    folder = meetings.new_meeting("samtal")
+    assert meetings.find(folder.name) == folder
+    for bad in ("..", "../modeller", "C:\\Windows", "nope"):
+        assert meetings.find(bad) is None

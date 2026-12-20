@@ -1,5 +1,18 @@
 # Ändringslogg
 
+## [Opublicerad] – fas 3: Transkribering
+
+- Kommandot `transcribe` gör om ett mötes spår till text med whisper.cpp, KB-Whisper och Silero VAD. Vulkan på grafikkortet först, processorn som reserv (`--cpu` tvingar processorn).
+- Spåren slås ihop i tidsordning till `transkript.json` med tidsstämplar.
+- Kända påhittade rader ("Tack för att ni tittade", textningskrediter, "[MUSIK]") tas bort.
+- Ett möte som spelas in just nu kan inte transkriberas. Ctrl+C stoppar även whisper, och rester från en krasch städas bort.
+- Ekofiltret tar bort mikrofonrader (minst tre ord) som upprepar datorljudet och slutar inom ±2 s från det.
+- Whisper får ingen startprompt: med prompt delade KB-Whisper inte upp texten i repliker.
+- `meta.json` får status per steg (`"steg": {"transkribering": "klar"}`).
+- Tekniska händelser loggas i `loggar\moteinspelaren.log`, aldrig transkripttext.
+- `scripts/wer.py` mäter felprocent mot en handrättad text.
+- Starttider rättas med ordens egna tider, eftersom whisper.cpp 1.9.6 med VAD ger fel starttid efter långa tystnader. Ekofiltret jämför sluttider, som alltid är rätt.
+
 ## [Opublicerad] – fas 2: Inspelning
 
 - Kommandot `record` spelar in i läget Samtal (mikrofon + datorljud via WASAPI-loopback) eller Fysiskt möte (bara mikrofon), som 16 kHz mono WAV.

@@ -2,7 +2,7 @@
 
 Spelar in föreningens styrelsemöten och skriver svenska mötesanteckningar, en sammanfattning och att-göra-listor. Allt körs på din egen dator. Inget ljud och ingen text lämnar den.
 
-> **Status:** under utveckling, fas 2 av 7. Appen kan spela in men ännu inte skriva anteckningar. Se [PLAN.md](PLAN.md).
+> **Status:** under utveckling, fas 3 av 7. Appen kan spela in och skriva ut vad som sades, men ännu inte skriva anteckningar. Se [PLAN.md](PLAN.md).
 
 ## Varför
 
@@ -34,6 +34,15 @@ I läget Samtal spelar appen in det som Windows standardenhet spelar upp. Ställ
 
 Inspelningen sparas i `%LOCALAPPDATA%\Moteinspelaren\moten\<datum_tid>\` som `mic.wav`, `system.wav` och `meta.json`.
 
+Gör om det senaste mötet till text (eller ange ett mötes-id):
+
+```powershell
+uv run moteinspelaren transcribe
+uv run moteinspelaren transcribe 2026-12-19_1830 --niva mellan --cpu
+```
+
+Texten sparas som `transkript.json` i mötesmappen. Whisper skriver ordagrant det som sägs och får ingen ordlista, så namn kan bli felstavade i transkriptet. Namnen rättas senare av språkmodellen (fas 5) med hjälp av `styrelse.txt` och `ordlista.txt` i `%LOCALAPPDATA%\Moteinspelaren`, ett namn eller ord per rad (gärna med förklaring: `käka = äta`).
+
 `hardware` visar datorns minne och föreslår en nivå. `models download` hämtar de program och modeller som nivån behöver till `%LOCALAPPDATA%\Moteinspelaren` och kontrollerar varje fil med SHA-256.
 
 | Nivå | Dator | Tal till text | Nedladdning |
@@ -62,6 +71,12 @@ uv run ruff check .
 | Nedladdning av nivån Lätt (ca 240 MB) med SHA-256-kontroll | | 14 s |
 | Inspelning, läget Samtal, 11 min 40 s (podd som datorljud) | AMD Ryzen, Razer BlackShark V2 Pro (trådlöst) | 0,1 % av processorn. Båda spåren 700,4 s. Förskjutning +105 ms i början och +84 ms i slutet (inklusive ljudets väg genom det trådlösa headsetet) |
 | Byte av ljudenhet mitt i en inspelning (via Windows högtalarikon) | Razer-headset, två skärmar, Realtek USB | Tre snabba byten på 7 s. Varje byte upptäcktes och inspelningen fortsatte från rätt enhet inom 1–3 s |
+| Transkribering av 60 min möte, två spår, 39 min tal (syntetisk svensk röst, förhandsmätning) | RX 7700 XT (Vulkan) | Lätt (small q5_0): 1 min 25 s. Stark (large): 3 min 20 s |
+| Samma, bara processorn (`--cpu`, 8 trådar) | AMD Ryzen | Lätt: 4 min 50 s. Stark: 22 min 12 s |
+| Felprocent (WER) på samma timme, siffror borträknade ("femtusen" blir "5000") | | Lätt 9,5 %, Stark 9,5 %. Uppblåst av att några repliker hamnar i fel ordning. |
+| Transkribering av riksdagsdebatt, 60 min riktigt tal (UbU30, 13 aug 2026), ett spår | RX 7700 XT (Vulkan) | Lätt: 1 min 40 s. Stark: 3 min 47 s. 630–716 repliker |
+| Samma, bara processorn (`--cpu`, 8 trådar) | AMD Ryzen | Lätt: 6 min 31 s. Stark: 27 min 39 s |
+| Skillnad mot riksdagens protokoll, hela timmen (5 min-utdrag inom parentes) | | Lätt 25,0 % (30,4 %), Stark 21,2–21,5 % (25 %). Protokollet är redigerat (utfyllnadsord borttagna, "man" blir "de"), så Whisper gör färre fel än så. Riktig felprocent kräver en ordagrann handrättad text |
 | Inspelning, läget Samtal, 25 s | AMD Ryzen, Razer-headset | 0,19 % av processorn. Spåren 24,81 s och 24,80 s. Uppspelat tal hittas av whisper på rätt sekund |
 | Nedladdning av nivån Stark, fortsatt efter avbrott vid 1,8 av 3,1 GB | | 39 s |
 

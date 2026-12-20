@@ -37,3 +37,29 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-19 | Misslyckas starten tas mötesmappen bort med `rmdir`, och bara om den saknar ljud | Ingen tom mapp blir kvar. `rmdir` vägrar om något annat än meta.json finns, så ljud raderas aldrig här |
 | 2026-12-19 | Namn på ljudenheter skrivs inte ut vid byte | En enhet kan heta t.ex. "Annas AirPods", och appen får aldrig visa namn i loggar eller fel |
 | 2026-12-19 | numpy godkänns av George trots att hjulet innehåller libgfortran (GPL med GCC Runtime Library Exception) | Undantaget tillåter användning i program med vilken licens som helst. Står i THIRD_PARTY_LICENSES |
+| 2026-12-19 | `transkript.json` med svenska nycklar: `modell` och `segment` med `start_s`, `slut_s`, `spar`, `text` (Q60) | Samma stil som meta.json. Fas 4 lägger till `talare` |
+| 2026-12-19 | Status per steg i meta.json: `"steg": {"transkribering": "klar"}` med `väntar`, `pågår`, `klar`, `misslyckades` (Q61) | Raderingen i fas 5 tittar på stegen |
+| 2026-12-19 | Vulkan först, CPU som reserv om whisper-cli misslyckas (Q62) | Fungerar på alla grafikkort, och på datorer där Vulkan krånglar |
+| 2026-12-19 | Ordlista och styrelselista som textfiler (`ordlista.txt`, `styrelse.txt`) tills SQLite kommer i fas 6 (Q63, avviker tillfälligt från PLAN.md) | Enklast nu. Filerna används av språkmodellen i fas 5 |
+| 2026-12-19 | `transcribe` väljer modell efter föreslagen nivå, `--niva` byter (Q64) | Samma nivåer som `models download` |
+| 2026-12-19 | Riksdagsdebatt för 60-minutersmätningen och WER (Q65), egen WER-funktion utan beroende | Öppna data utan hemligheter. WER är 15 rader kod |
+| 2026-12-19 | Transkriberingen startas för hand i fas 3 (Q66) | Den automatiska kedjan kommer i fas 5 |
+| 2026-12-19 | Whispers egen JSON-fil raderas direkt efter inläsning, och whispers stdout kastas | Transkripttexten ska bara finnas i `transkript.json`, aldrig i loggar |
+| 2026-12-19 | Ekofilter: mikrofonrad tas bort om en datorljudsrad börjar inom ±2 s och texterna liknar varandra till minst 80 % (difflib) | Standardbiblioteket räcker. Ett simulerat eko togs bort helt |
+| 2026-12-19 | Loggfil `loggar\moteinspelaren.log` startas bara av kommandon som behöver den | `models list` ska inte skapa filer |
+| 2026-12-19 | Flaggan `--cpu` för `transcribe` | Behövs för att mäta processorn på en dator med grafikkort |
+| 2026-12-19 | Granskning fas 3: whisper avbryts med `kill()` om transkriberingen avbryts | Utan konsol får whisper aldrig Ctrl+C och skulle annars skriva text efter städningen |
+| 2026-12-19 | Ett möte med status `spelar in` transkriberas inte | WAV-huvudet är inte klart, och två processer skulle skriva över varandras meta.json |
+| 2026-12-19 | Ordlisterader "ord = förklaring": bara ordet skickas till Whisper. Taket 150 räknar ord, inte rader | Planen tillåter förklaringar. Whisper tar bara ungefär 220 token |
+| 2026-12-19 | Textningskrediter känns igen med hela ord (`amara`, `undertexter från`, `svensktextning`, `medietext`), "musik" tas inte längre bort, och bara rader som helt är ett ljud inom klamrar tas bort | Undvik att ta bort riktigt tal som "Tamara har ordet" |
+| 2026-12-19 | Ekofiltret rör inte mikrofonrader med färre än tre ord | "Ja." på båda spåren är oftast två personer som håller med |
+| 2026-12-19 | Saknas Vulkan-versionen används CPU-versionen. Loggen får bara whispers slutkod, inte dess felutskrift | Felutskriften kan innehålla sökvägar med användarens namn |
+| 2026-12-19 | Mötes-id från användaren får inte innehålla `\`, `/` eller `..` (`meetings.find`) | Data får bara läsas inom `moten\` |
+| 2026-12-19 | `whisper.json`- och `.tmp`-rester tas bort när ett möte transkriberas igen | Transkripttexten ska bara finnas i `transkript.json` |
+| 2026-12-19 | VAD-tidsstämplar kontrollerade: med `--vad` pekar whispers tider på rätt ställe i originalljudet | Talet som spelades upp efter 3 s fick tiden 3,17 s i fas 2-testet |
+| 2026-12-19 | Starttid = sluttid minus ordens tidsspann (`-ojf`) när whispers egen starttid är tidigare | whisper.cpp 1.9.6 med `--vad` ger en replik efter lång tystnad samma starttid som slutet på repliken före (upp till 60 s fel). Sluttiden är rätt. Efter rättningen: 92 % av replikerna inom 1 s, de övriga upp till 14 s fel |
+| 2026-12-19 | Ekofiltret jämför sluttider i stället för starttider | Sluttiderna är pålitliga, starttiderna inte alltid |
+| 2026-12-19 | Förhandsmätning med syntetisk svensk röst (Windows-rösten Bengt, 60 min) | Kunde göras utan George. Riktig mätning görs på en riksdagsdebatt |
+| 2026-12-19 | whisper-cli körs i datamappen med relativa sökvägar, | whisper-cli läser argument som cp1252, så sökvägar med tecken utanför teckentabellen skulle inte fungera |
+| 2026-12-19 | Whisper får ingen startprompt; namn stavas rätt av språkmodellen i fas 5 med styrelselistan (Georges val A, avviker från PLAN.md som nu är uppdaterad) | Med startprompt delar KB-Whisper inte upp texten i repliker utan ger en rad per ungefär 30 s, vilket försämrar tidsstämplar, ekofiltret och talaruppdelningen i fas 4 |
+| 2026-12-20 | Felprocenten på riktigt tal mättes mot riksdagens protokoll för debatten UbU30 (öppna data), inte mot en ordagrann text | George bad mig göra mätningen själv. Protokollet är redigerat, så siffran visar skillnaden mot protokollet och är en övre gräns för felen |

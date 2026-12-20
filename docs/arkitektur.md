@@ -10,6 +10,9 @@ flowchart LR
     downloads --> manifest[(manifest.toml)]
     downloads --> paths[paths.py<br>%LOCALAPPDATA%]
     cli --> recording[recording.py<br>Recorder, Source, Track]
+    cli --> transcribe[transcribe.py<br>whisper-cli per spår]
+    transcribe --> filters[filters.py<br>påhitt och eko]
+    transcribe --> downloads
     recording --> audio[audio.py<br>16 kHz mono, synk]
     recording --> devices[devices.py<br>Windows standardenheter]
     recording --> meetings[meetings.py<br>mötesmapp + meta.json]
@@ -25,6 +28,8 @@ flowchart LR
 | `downloads.py` | Läser `manifest.toml`, laddar ner, fortsätter avbrutna nedladdningar, kontrollerar SHA-256 och packar upp zip. |
 | `recording.py` | Öppnar mikrofon och datorljud (WASAPI-loopback) med PyAudioWPatch, skriver WAV-spåren, hanterar paus och byte av ljudenhet. `PyAudioBackend` byts mot en påhittad i testerna. |
 | `devices.py` | Frågar Windows (MMDevice via comtypes) vilka ljudenheter som är standard, så att ett byte märks mitt i en inspelning. |
+| `transcribe.py` | Kör `whisper-cli.exe` på varje spår (Vulkan först, CPU som reserv), läser dess JSON, filtrerar, slår ihop i tidsordning och sparar `transkript.json`. Whispers egen JSON raderas direkt, så transkriptet bara finns på ett ställe. stdout från whisper (som innehåller texten) kastas. |
+| `filters.py` | Rena funktioner: tar bort kända påhittade rader och ekorader på mikrofonen. |
 | `audio.py` | Rena funktioner: omvandling till 16 kHz mono, synk mot inspelningsklockan, nivåmätare. |
 | `meetings.py` | Skapar mötesmappen och läser och skriver `meta.json` (säker skrivning via temporär fil). |
 | `paths.py` | Var data ligger. `MOTEINSPELAREN_HOME` ändrar platsen i tester. |
@@ -38,7 +43,9 @@ Internet används bara av `downloads.py`, och bara när användaren kör `models
   bin\       whisper-v1.9.6-b2-cpu, whisper-v1.9.6-b2-vulkan, llama-b13492-cpu, llama-b13492-vulkan
   modeller\  KB-Whisper och Silero VAD
   moten\
-    2026-12-19_1830\  mic.wav, system.wav, meta.json
+    2026-12-19_1830\  mic.wav, system.wav, meta.json, transkript.json
+  loggar\    moteinspelaren.log (bara tekniska händelser)
+  styrelse.txt, ordlista.txt   valfria, ett namn eller ord per rad (för fas 5)
 ```
 
 ## Om något går fel
