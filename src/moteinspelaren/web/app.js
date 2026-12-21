@@ -8,8 +8,10 @@ const state = {
   view: "record",       // "record" or a meeting id
   meetings: [],
   meeting: null,        // the open meeting
+  picked: new Set(),    // transcript lines chosen for deletion
   recording: false,
   processingId: null,
+  recordingId: null,    // the meeting being recorded, never offered Försök igen
   timers: { record: 0, process: 0 },
 };
 
@@ -24,9 +26,18 @@ async function start() {
   bindRecordView();
   bindTabs();
   $("new-meeting").addEventListener("click", () => showRecordView());
-  $("rewrite").addEventListener("click", rewriteDocuments);
+  $("rewrite").addEventListener("click", async () => {
+    if (await editsMayGo()) rewriteDocuments();
+  });
   $("retry").addEventListener("click", rewriteDocuments);
+  bindEditing();
   bindExportMenu();
+  bindTemplates();
+  bindAssociation();
+  bindGdpr();
+  state.association = await api().association();
+  drawRecordAttendance();
+  await loadGdpr();
   await refreshList();
   const current = await api().recording_state();
   if (current.aktiv) showRecording(current);
@@ -78,24 +89,55 @@ function markCurrent() {
     button.toggleAttribute("aria-current", button.dataset.id === state.view);
     if (button.dataset.id === state.view) button.setAttribute("aria-current", "page");
   }
-  $("new-meeting").toggleAttribute("aria-current", state.view === "record");
-  if (state.view === "record") $("new-meeting").setAttribute("aria-current", "page");
+  const nav = [
+    ["new-meeting", state.view === "record"],
+    ["nav-templates", state.view === "templates"],
+    ["nav-association", state.view === "association"],
+    ["nav-gdpr", state.view === "gdpr"],
+  ];
+  for (const [button, current] of nav) {
+    $(button).toggleAttribute("aria-current", current);
+    if (current) $(button).setAttribute("aria-current", "page");
+  }
 }
 
-function fillTemplates(names) {
-  const select = $("template");
-  const chosen = select.value;
-  select.replaceChildren(
-    ...names.map((name) => {
-      const option = el("option", "", name === "styrelsemote" ? "Styrelsemöte" : name);
-      option.value = name;
-      return option;
-    }),
-  );
-  if (names.includes(chosen)) select.value = chosen;
+// Every view is a <section class="view">; exactly one shows at a time.
+function showView(name) {
+  for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== `view-${name}`;
+  $("main").scrollTop = 0;
+}
+
+function fillTemplates(list) {
+  state.templates = list;
+  for (const select of [$("template"), $("meeting-template")]) {
+    const chosen = select.value;
+    select.replaceChildren(
+      ...list.map((item) => {
+        const option = el("option", "", item.namn);
+        option.value = item.id;
+        option.disabled = Boolean(item.trasig);
+        return option;
+      }),
+    );
+    if (list.some((item) => item.id === chosen)) select.value = chosen;
+  }
 }
 
 // --- New meeting and recording ---------------------------------------------------
+
+// The tray icon and Ctrl+Alt+M (tray.py) act through the same buttons as the window.
+window.trayAction = async (action, meetingId) => {
+  if (action === "open") return openMeeting(meetingId);
+  if (action === "hotkey") action = state.recording ? "pause" : "start";
+  if (action === "start") {
+    if (state.recording) return;
+    showRecordView();
+    const result = await startRecording();
+    return Boolean(result.fel); // tray.py shows the window so the error is seen
+  }
+  const button = { pause: "pause", sensitive: "sensitive", stop: "stop" }[action];
+  if (button && state.recording) $(button).click();
+};
 
 function bindRecordView() {
   for (const radio of document.querySelectorAll('input[name="mode"]')) {
@@ -116,8 +158,7 @@ function bindRecordView() {
 
 function showRecordView() {
   state.view = "record";
-  $("view-meeting").hidden = true;
-  $("view-record").hidden = false;
+  showView("record");
   $("record-setup").hidden = state.recording;
   $("recording").hidden = !state.recording;
   markCurrent();
@@ -129,22 +170,27 @@ async function startRecording() {
   hide("record-error");
   const mode = document.querySelector('input[name="mode"]:checked').value;
   const count = Number.parseInt($("count").value, 10) || null;
-  const result = await api().start_recording(mode, $("template").value, count);
+  const present = [...$("record-present").querySelectorAll(":checked")].map((box) => box.value);
+  const result = await api().start_recording(mode, $("template").value, count, present, $("agenda").value);
   button.disabled = false;
-  if (result.fel) return show("record-error", result.fel);
+  if (result.fel) {
+    show("record-error", result.fel);
+    return result;
+  }
   showRecording(result);
+  return result;
 }
 
 function showRecording(current) {
   state.recording = current.aktiv;
+  state.recordingId = current.aktiv ? current.mote : null;
   if (!current.aktiv) {
     clearInterval(state.timers.record);
     showRecordView();
     return;
   }
   state.view = "record";
-  $("view-meeting").hidden = true;
-  $("view-record").hidden = false;
+  showView("record");
   $("record-setup").hidden = true;
   $("recording").hidden = false;
   updateRecording(current);
@@ -196,6 +242,8 @@ async function stopRecording() {
   state.timers.record = 0;
   state.recording = false;
   $("levels").replaceChildren();
+  $("agenda").value = "";
+  drawRecordAttendance();
   const work = result.bearbetning;
   await refreshList();
   if (work && !work.klar) {
@@ -261,8 +309,7 @@ async function openMeeting(id, keepTab = false) {
   }
   state.view = id;
   state.meeting = meeting;
-  $("view-record").hidden = true;
-  $("view-meeting").hidden = false;
+  showView("meeting");
   $("meeting-title").textContent = `Styrelsemöte ${longDate(meeting.datum)}`;
   drawMeta(meeting);
   renderDoc($("summary"), meeting.sammanfattning, "Sammanfattningen skrivs när mötet har bearbetats.");
@@ -271,13 +318,24 @@ async function openMeeting(id, keepTab = false) {
     : "Anteckningarna skrivs när mötet har bearbetats.");
   drawSpeakers(meeting);
   drawTranscript(meeting);
+  $("template-row").hidden = !meeting.har_transkript;
+  drawMeetingAttendance(meeting);
+  $("meeting-template").value = meeting.mall;
+  stopEditing();
+  state.picked = new Set();
+  drawPicked();
   if (!keepTab) selectTab($("tab-summary"));
   else updateExport();
   hide("export-note");
   const busy = state.processingId === id;
-  $("processing").hidden = !busy && !failedStep(meeting);
-  if (!busy && failedStep(meeting)) {
-    drawProcessing({ mote: id, klar: true, fel: "Ett steg misslyckades. Ljudet finns kvar.", text: "" });
+  const stopped = stoppedProcessing(meeting);
+  $("processing").hidden = !busy && !stopped;
+  if (!busy && stopped) {
+    // A failed step, or work cut off when the app closed: both continue with Försök igen.
+    const text = failedStep(meeting)
+      ? "Ett steg misslyckades. Ljudet finns kvar."
+      : "Bearbetningen blev inte klar, till exempel för att appen stängdes. Ljudet finns kvar.";
+    drawProcessing({ mote: id, klar: true, fel: text, text: "" });
   }
   $("processing-steps").textContent = STEPS.map((s) => `${STEP_NAMES[s]}: ${meeting.steg[s]}`).join(" · ");
   markCurrent();
@@ -285,6 +343,11 @@ async function openMeeting(id, keepTab = false) {
 
 function failedStep(meeting) {
   return STEPS.some((step) => meeting.steg[step] === "misslyckades");
+}
+
+function stoppedProcessing(meeting) {
+  if (meeting.klar || meeting.id === state.processingId || meeting.id === state.recordingId) return false;
+  return failedStep(meeting) || meeting.ljud_finns;
 }
 
 function drawMeta(meeting) {
@@ -470,23 +533,225 @@ async function renameSpeaker(speaker, input) {
 function drawTranscript(meeting) {
   const list = $("transcript");
   list.replaceChildren();
+  $("transcript-hint").hidden = !meeting.transkript.length;
   if (!meeting.transkript.length) {
     list.append(el("li", "doc-empty", meeting.klar
       ? "Transkriptet är raderat efter 15 dagar."
       : "Transkriptet skrivs när mötet bearbetas."));
     return;
   }
-  const lines = meeting.transkript.map((line) => {
+  const lines = meeting.transkript.map((line, index) => {
     const item = el("li");
+    item.dataset.index = index;
+    const pick = el("button", "icon-button pick");
+    pick.type = "button";
+    pick.setAttribute("aria-label", `Välj repliken ${line.tid} för radering`);
+    pick.append(icon("i-trash"));
+    pick.addEventListener("click", (event) => pickLine(index, event.shiftKey));
     const named = line.namn && line.namn !== line.talare;
     item.append(
       el("span", "time", line.tid),
       el("span", named || line.talare === "Du" ? "who" : "who unnamed", line.namn || line.talare),
       el("span", "text", line.text),
+      pick,
     );
     return item;
   });
   list.append(...lines);
+  drawPicked();
+}
+
+// --- Corrections: documents and transcript lines -------------------------------------
+
+const DOC_KIND = { summary: "sammanfattning", notes: "anteckningar" };
+
+// A confirmation that blocks the page; resolves true only for the named action.
+function confirmAction(title, text, action) {
+  const dialog = $("confirm");
+  $("confirm-title").textContent = title;
+  $("confirm-text").textContent = text;
+  $("confirm-ok").textContent = action;
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener("close", () => {
+      resolve(dialog.returnValue === "ok");
+      dialog.returnValue = "";
+    }, { once: true });
+  });
+}
+
+async function editsMayGo() {
+  if (!state.meeting?.redigerad?.length) return true;
+  return confirmAction(
+    "Skriva om dokumenten?",
+    "Du har rättat dokumenten för hand. Dina ändringar försvinner när dokumenten skrivs om.",
+    "Skriv om ändå",
+  );
+}
+
+function bindEditing() {
+  for (const button of document.querySelectorAll(".edit-doc")) {
+    button.addEventListener("click", () => startEditing(button.dataset.doc));
+  }
+  for (const doc of Object.keys(DOC_KIND)) {
+    const form = $(`${doc}-edit`);
+    form.querySelector(".cancel-edit").addEventListener("click", stopEditing);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const text = form.querySelector("textarea").value;
+      const result = await api().save_document(state.meeting.id, DOC_KIND[doc], text);
+      if (result.fel) return flash(result.fel);
+      await openMeeting(state.meeting.id, true);
+      flash("Sparat. Exporten tar med dina ändringar.");
+    });
+  }
+  $("delete-cancel").addEventListener("click", () => {
+    state.picked.clear();
+    drawPicked();
+  });
+  $("delete-lines").addEventListener("click", deletePicked);
+}
+
+async function startEditing(doc) {
+  const result = await api().editable(state.meeting.id, DOC_KIND[doc]);
+  if (result.fel) return flash(result.fel);
+  const form = $(`${doc}-edit`);
+  const textarea = form.querySelector("textarea");
+  textarea.value = result.text;
+  form.hidden = false;
+  $(doc).hidden = true;
+  form.previousElementSibling.previousElementSibling.hidden = true; // the Redigera row
+  $("export-trigger").hidden = true; // export what is saved, not half an edit
+  textarea.setSelectionRange(0, 0);
+  textarea.focus({ preventScroll: true });
+  textarea.scrollTop = 0;
+}
+
+function stopEditing() {
+  for (const doc of Object.keys(DOC_KIND)) {
+    $(`${doc}-edit`).hidden = true;
+    $(doc).hidden = false;
+    $(`${doc}-edit`).previousElementSibling.previousElementSibling.hidden = false;
+  }
+  if (state.meeting) updateExport();
+}
+
+function pickLine(index, range) {
+  const picked = state.picked;
+  if (range && state.lastPicked !== undefined) {
+    const [from, to] = [state.lastPicked, index].sort((a, b) => a - b);
+    for (let i = from; i <= to; i++) picked.add(i);
+  } else if (picked.has(index)) {
+    picked.delete(index);
+  } else {
+    picked.add(index);
+  }
+  state.lastPicked = index;
+  drawPicked();
+}
+
+function drawPicked() {
+  const picked = state.picked || new Set();
+  for (const item of $("transcript").querySelectorAll("li[data-index]")) {
+    const on = picked.has(Number(item.dataset.index));
+    item.toggleAttribute("data-picked", on);
+    item.querySelector(".pick").setAttribute("aria-pressed", String(on));
+  }
+  $("delete-bar").hidden = !picked.size;
+  $("delete-count").textContent = picked.size === 1 ? "1 replik vald" : `${picked.size} repliker valda`;
+}
+
+async function deletePicked() {
+  const count = state.picked.size;
+  const sure = await confirmAction(
+    count === 1 ? "Radera repliken?" : `Radera ${count} repliker?`,
+    "De tas bort för alltid ur transkriptet och ur anteckningarnas transkript. Det går inte att ångra. Står något av det i punkterna rättar du det med Redigera.",
+    "Radera",
+  );
+  if (!sure) return;
+  const lines = [...state.picked].map((index) => ({ index, text: state.meeting.transkript[index].text }));
+  const result = await api().delete_lines(state.meeting.id, lines);
+  if (result.fel) return flash(result.fel);
+  state.picked = new Set();
+  await openMeeting(state.meeting.id, true);
+  flash(result.antal === 1 ? "Repliken är raderad." : `${result.antal} repliker är raderade.`);
+}
+
+// --- GDPR ---------------------------------------------------------------------------
+
+const CHECKLIST = {
+  gdpr_beslut: "Styrelsen har beslutat att använda inspelning.",
+  gdpr_informerade: "Medlemmarna har fått informationen.",
+};
+
+async function loadGdpr() {
+  state.gdpr = await api().gdpr();
+  drawGdpr();
+}
+
+function drawGdpr() {
+  const { texter, checklista } = state.gdpr;
+  for (const [key, text] of Object.entries(texter)) $(`gdpr-${key}`).textContent = text;
+  for (const box of document.querySelectorAll("[data-checklist]")) {
+    box.replaceChildren(...Object.entries(CHECKLIST).map(([key, text]) => {
+      const label = el("label");
+      const check = el("input");
+      check.type = "checkbox";
+      check.checked = checklista[key];
+      check.addEventListener("change", async () => {
+        const result = await api().tick_gdpr(key, check.checked);
+        if (result.fel) return flash(result.fel);
+        state.gdpr.checklista = result;
+        drawGdpr();
+      });
+      label.append(check, text);
+      return label;
+    }));
+  }
+  // Shown until both are ticked; recording still works (George, 2026-12-21).
+  $("gdpr-reminder").hidden = Object.values(checklista).every(Boolean);
+}
+
+function bindGdpr() {
+  $("nav-gdpr").addEventListener("click", showGdpr);
+  $("gdpr-reminder-open").addEventListener("click", showGdpr);
+  for (const button of document.querySelectorAll("[data-copy]")) {
+    button.addEventListener("click", () => copyText(state.gdpr.texter[button.dataset.copy]));
+  }
+  document.querySelector(".copy-consent").addEventListener("click", () => copyText(state.gdpr.texter.samtycke));
+  $("delete-meeting").addEventListener("click", deleteMeeting);
+}
+
+async function showGdpr() {
+  state.view = "gdpr";
+  showView("gdpr");
+  markCurrent();
+  await loadGdpr();
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    flash("Kopierat.");
+  } catch {
+    flash("Det gick inte att kopiera. Klicka i fönstret och försök igen.");
+  }
+}
+
+async function deleteMeeting() {
+  const sure = await confirmAction(
+    "Radera mötet?",
+    "Allt om mötet tas bort direkt: ljud, transkript, anteckningar och sammanfattning. Det går inte att ångra. Filer du har exporterat raderas inte.",
+    "Radera mötet",
+  );
+  if (!sure) return;
+  const result = await api().delete_meeting(state.meeting.id);
+  if (result.fel) return flash(result.fel);
+  state.meeting = null;
+  await refreshList();
+  showRecordView();
+  flash("Mötet är raderat.");
 }
 
 // --- Rendering the Markdown documents -----------------------------------------------
@@ -552,7 +817,265 @@ function inline(target, text) {
   }
 }
 
+// --- The association and attendance -------------------------------------------------
+
+// Pill checkboxes, one per person; roles only where they are known.
+function checkList(container, people, checked, onChange) {
+  container.replaceChildren(...people.map((person) => {
+    const label = el("label");
+    const box = el("input");
+    box.type = "checkbox";
+    box.value = person.namn;
+    box.checked = checked.includes(person.namn);
+    if (onChange) box.addEventListener("change", onChange);
+    label.append(box, person.namn);
+    if (person.roll) label.append(el("span", "role", person.roll));
+    return label;
+  }));
+}
+
+function drawRecordAttendance() {
+  const board = state.association?.styrelse || [];
+  checkList($("record-present"), board, []);
+  $("record-present-empty").hidden = board.length > 0;
+}
+
+function drawMeetingAttendance(meeting) {
+  const names = [...new Set([...meeting.forslag, ...meeting.narvaro])];
+  const box = $("meeting-attendance");
+  box.hidden = !names.length || !meeting.har_transkript;
+  checkList($("meeting-present"), names.map((namn) => ({ namn })), meeting.narvaro, async () => {
+    const present = [...$("meeting-present").querySelectorAll(":checked")].map((b) => b.value);
+    const result = await api().set_attendance(meeting.id, present);
+    if (result.fel) return flash(result.fel);
+    meeting.narvaro = present;
+    $("rewrite").hidden = false;
+  });
+}
+
+function bindAssociation() {
+  $("nav-association").addEventListener("click", showAssociation);
+  $("a-add").addEventListener("click", () => {
+    $("a-board").append(boardRow({ namn: "", roll: "" }));
+    $("a-board").lastElementChild.querySelector("input").focus();
+  });
+  $("association-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = {
+      organisation: $("a-name").value,
+      kontakt: $("a-contact").value,
+      styrelse: [...$("a-board").children].map((row) => {
+        const [namn, roll] = row.querySelectorAll("input");
+        return { namn: namn.value, roll: roll.value };
+      }),
+      ordlista: $("a-glossary").value,
+    };
+    const result = await api().save_association(data);
+    if (result.fel) return show("association-error", result.fel);
+    hide("association-error");
+    state.association = result;
+    drawAssociation();
+    drawRecordAttendance();
+    await loadGdpr(); // the texts carry the name and the contact
+    flash("Sparat.");
+  });
+}
+
+async function showAssociation() {
+  state.view = "association";
+  showView("association");
+  hide("association-error");
+  markCurrent();
+  state.association = await api().association();
+  drawAssociation();
+}
+
+function drawAssociation() {
+  const data = state.association;
+  $("a-name").value = data.organisation;
+  $("a-contact").value = data.kontakt;
+  $("a-glossary").value = data.ordlista;
+  $("a-board").replaceChildren(...data.styrelse.map(boardRow));
+  if (!data.styrelse.length) $("a-board").append(boardRow({ namn: "", roll: "" }));
+}
+
+function boardRow(member) {
+  const row = el("li");
+  const name = el("input");
+  name.type = "text";
+  name.value = member.namn;
+  name.placeholder = "Namn";
+  name.maxLength = 80;
+  name.setAttribute("aria-label", "Namn");
+  const role = el("input");
+  role.type = "text";
+  role.value = member.roll;
+  role.placeholder = "Roll, till exempel kassör";
+  role.maxLength = 80;
+  role.setAttribute("aria-label", "Roll");
+  const remove = el("button", "icon-button");
+  remove.type = "button";
+  remove.setAttribute("aria-label", member.namn ? `Ta bort ${member.namn}` : "Ta bort raden");
+  remove.append(icon("i-trash"));
+  remove.addEventListener("click", () => {
+    const next = row.nextElementSibling || row.previousElementSibling;
+    row.remove();
+    (next?.querySelector("input") || $("a-add")).focus();
+  });
+  row.append(name, role, remove);
+  return row;
+}
+
+// --- Templates --------------------------------------------------------------------
+
+const FIELD_HELP = {
+  organisation: "Föreningens namn",
+  datum: "Mötets datum",
+  deltagare: "Vilka som var med",
+  franvarande: "Vilka i styrelsen som inte var med",
+  langd: "Hur länge mötet höll på",
+  punkter: "Alla punkter (§) med diskussion, beslut och att göra. Bara i anteckningarna",
+  transkript: "Allt som sades, med tid och talare. Bara i anteckningarna",
+  i_korthet: "Några meningar om hela mötet",
+  beslut: "Alla beslut som en lista",
+  att_gora: "Alla uppgifter som tabellrader: Vem | Vad | Senast",
+  oppna_fragor: "Frågor som inte blev klara",
+  nasta_mote: "När och var nästa möte är",
+};
+
+function bindTemplates() {
+  $("nav-templates").addEventListener("click", showTemplates);
+  $("import-template").addEventListener("click", async () => {
+    const result = await api().import_template();
+    if (result.avbrutet) return;
+    if (result.fel) return show("templates-error", result.fel);
+    await showTemplates();
+    flash("Mallen är importerad.");
+  });
+  $("template-form").addEventListener("submit", saveTemplate);
+  $("t-back").addEventListener("click", showTemplates);
+  $("t-copy").addEventListener("click", async () => {
+    const result = await api().copy_template(state.editing);
+    if (result.fel) return show("template-error", result.fel);
+    await refreshList();
+    editTemplate(result.id);
+  });
+  $("rewrite-template").addEventListener("click", async () => {
+    if (!(await editsMayGo())) return;
+    const result = await api().rewrite(state.meeting.id, $("meeting-template").value);
+    if (result.fel) return flash(result.fel);
+    $("processing").hidden = false;
+    followProcessing(state.meeting.id);
+  });
+}
+
+async function showTemplates() {
+  state.view = "templates";
+  showView("templates");
+  hide("templates-error");
+  markCurrent();
+  await refreshList();
+  const list = $("template-list");
+  list.replaceChildren(...state.templates.map(templateRow));
+}
+
+function templateRow(item) {
+  const row = el("li");
+  const name = el("span", "template-name", item.namn);
+  if (!item.egen) name.append(el("span", "badge", "Standard"));
+  if (item.trasig) name.append(el("span", "badge broken", "Går inte att läsa"));
+  const actions = el("div", "template-actions");
+  const button = (text, action) => {
+    const b = el("button", "secondary small", text);
+    b.type = "button";
+    b.addEventListener("click", action);
+    return b;
+  };
+  const normal = () => {
+    const buttons = [];
+    if (!item.trasig) {
+      buttons.push(
+        button(item.egen ? "Redigera" : "Visa", () => editTemplate(item.id)),
+        button("Kopiera", async () => {
+          const result = await api().copy_template(item.id);
+          if (result.fel) return show("templates-error", result.fel);
+          editTemplate(result.id);
+        }),
+        button("Exportera", async () => {
+          const result = await api().export_template(item.id);
+          if (result.fel) show("templates-error", result.fel);
+          else if (result.fil) flash(`Sparade ${result.fil}.`);
+        }),
+      );
+    }
+    if (item.egen) buttons.push(button("Radera", confirm));
+    actions.replaceChildren(...buttons);
+  };
+  // Deleting asks first, in the row itself, instead of a dialog over everything.
+  const confirm = () => {
+    const yes = button("Radera", async () => {
+      const result = await api().delete_template(item.id);
+      if (result.fel) return show("templates-error", result.fel);
+      await showTemplates();
+      flash(`${item.namn} är raderad.`);
+    });
+    yes.classList.replace("secondary", "danger");
+    actions.replaceChildren(el("span", "confirm-text", "Radera mallen?"), yes, button("Avbryt", normal));
+    yes.focus();
+  };
+  normal();
+  row.append(name, actions);
+  return row;
+}
+
+async function editTemplate(id) {
+  const data = await api().template(id);
+  if (data.fel) return show("templates-error", data.fel);
+  state.editing = id;
+  state.view = "templates";
+  showView("template-edit");
+  hide("template-error");
+  $("edit-title").textContent = data.egen ? "Redigera mall" : data.namn;
+  $("edit-readonly").hidden = data.egen;
+  $("t-name").value = data.namn;
+  $("t-notes-text").value = data.anteckningar.text;
+  $("t-notes-instr").value = data.anteckningar.instruktioner;
+  $("t-summary-text").value = data.sammanfattning.text;
+  $("t-summary-instr").value = data.sammanfattning.instruktioner;
+  for (const field of $("template-form").querySelectorAll("input, textarea")) field.readOnly = !data.egen;
+  $("t-save").hidden = !data.egen;
+  $("t-fields").replaceChildren(...data.falt.flatMap((name) => [
+    el("dt", "", `{${name}}`),
+    el("dd", "", FIELD_HELP[name] || ""),
+  ]));
+  $("t-name").focus();
+}
+
+async function saveTemplate(event) {
+  event.preventDefault();
+  const data = {
+    namn: $("t-name").value,
+    anteckningar: { text: $("t-notes-text").value, instruktioner: $("t-notes-instr").value },
+    sammanfattning: { text: $("t-summary-text").value, instruktioner: $("t-summary-instr").value },
+  };
+  const result = await api().save_template(state.editing, data);
+  if (result.fel) return show("template-error", result.fel);
+  hide("template-error");
+  await refreshList();
+  flash("Mallen är sparad. Den används för nya möten och när du skriver om dokumenten.");
+}
+
 // --- Small helpers -------------------------------------------------------------------
+
+function icon(id) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", `#${id}`);
+  svg.append(use);
+  return svg;
+}
 
 function el(tag, className = "", text = "") {
   const node = document.createElement(tag);

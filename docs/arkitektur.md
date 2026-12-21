@@ -29,6 +29,13 @@ flowchart LR
     app --> recording
     app --> diarize
     app --> export[export.py<br>Markdown, Word]
+    app --> association[association.py<br>namn, styrelse, ordlista]
+    app --> editing[editing.py<br>rätta dokument, radera repliker]
+    app --> gdpr[gdpr.py<br>texter, checklista]
+    gdpr --> association
+    editing --> retention
+    tray[tray.py<br>ikon, Ctrl+Alt+M, meddelanden] --> app
+    tray --> retention
     cli --> export
     recording --> audio[audio.py<br>16 kHz mono, synk]
     recording --> devices[devices.py<br>Windows standardenheter]
@@ -50,6 +57,12 @@ flowchart LR
 | `pipeline.py` | Kör de steg som inte är klara (transkribering, talare, dokument), skriver dokumenten och raderar ljudet först när alla steg är klara. Fyller i datum, längd, deltagare och frånvarande. |
 | `summarize.py` | Delar transkriptet i bitar på cirka 10 minuter, ber språkmodellen om punkter, beslut och att göra som JSON enligt ett schema, kontrollerar namn, datum och tider och sparar `underlag.json`. Sist en kort sammanfattning av alla punkter. |
 | `app.py` | Öppnar fönstret med pywebview och ger sidan klassen `Api`, det enda sättet för JavaScript att nå Python. Inspelning och bearbetning körs i bakgrundstrådar; sidan frågar efter läget några gånger i sekunden. Fel som användaren kan rätta kommer tillbaka som `{"fel": "..."}`; andra fel loggas utan innehåll. |
+| `children.py` | Lägger appen i ett Windows-jobbobjekt, så att `llama-server` och whisper avslutas när appen avslutas. |
+| `gdpr.py` | GDPR-paketet: tre texter med föreningens namn och kontakt, och checklistan (sparas i `installningar.toml`). |
+| `editing.py` | Rättningar från fönstret: sparar ett dokuments text (anteckningarnas transkript och märkningen behålls) och raderar repliker ur transkriptet och ur anteckningarnas transkript. Raderingen loggas via `retention.log_deletion`. |
+| `tray.py` | Ikonen i aktivitetsfältet (Windows NotifyIcon via pythonnet), Ctrl+Alt+M (RegisterHotKey) och Windows-meddelanden. Skickar menyval och kortkommandot till sidan (`window.trayAction`), så att de gör samma sak som knapparna. Gömmer fönstret i stället för att stänga det när `Api.is_busy()`. |
+| `association.py` | Föreningens namn (`installningar.toml`), styrelsen (`styrelse.txt`, "Namn, roll" per rad) och ordlistan (`ordlista.txt`). Läser och skriver alla tre; kontrollerar allt innan något skrivs. |
+| `templates.py` (redigeraren) | `listed`, `source`, `save`, `copy`, `delete`, `export_to` och `import_from` för egna mallar i `mallar\`. En malls id är filnamnet; namnet som visas står i filen (`namn`). Standardmallens id är reserverat, så den kan aldrig skrivas över. Allt kontrolleras innan något skrivs. |
 | `export.py` | Läser ett dokument och sparar det som Markdown (en tom rad mellan raderna, så att Notion och andra läsare inte slår ihop dem) eller Word med python-docx (rubriker, listor, tabeller, tidsstämplar i grått). PDF görs i `app.py`: sidan visar dokumentet i en dold utskriftsvy och WebView2 skriver ut den till fil med `PrintToPdfAsync`. |
 | `web/` | Sidan: `index.html`, `app.css` och `app.js`. Laddas som en lokal fil, med en Content-Security-Policy som stoppar allt utifrån. Text från möten sätts in med `textContent`, aldrig som HTML. |
 | `llm.py` | Startar `llama-server` på 127.0.0.1 med slumpad port och nyckel (Vulkan först, CPU som reserv), ställer frågor och stänger servern. |

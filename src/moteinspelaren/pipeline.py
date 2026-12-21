@@ -34,6 +34,9 @@ def make_documents(folder: Path, template: templates.Template, present: list[str
     lines = summarize.transcript_lines(data)
     notes, summary = templates.render(template, underlag, fields, lines, meta.get("pauser", []))
     templates.write(folder, notes, summary)
+    # Written again by the app, so no longer corrected by hand.
+    meta = meetings.read_meta(folder)
+    meetings.write_meta(folder, {k: v for k, v in meta.items() if k != "redigerad"})
 
 
 def _attendance(data: dict, present: list[str] | None) -> dict:

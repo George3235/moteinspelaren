@@ -8,6 +8,27 @@
 - Bearbetningen startar när inspelningen stoppas och visas med en förloppsindikator. Försök igen om ett steg misslyckas.
 - Talare får namn när de säger det var som helst i mötet ("Hej, det här är Anna", "Jag heter Bertil", "Cecilia här"), inte bara de första två minuterna.
 - Export av sammanfattningen eller anteckningarna (med transkript) som Word, PDF eller Markdown, och Kopiera till Notion. Spara som-rutan börjar i Dokument. PDF:en sparas direkt av WebView2. Efter varje export visas att appen inte raderar filen.
+- Vyn Mallar: kopiera, redigera, exportera, importera och radera egna mallar. Standardmallen Styrelsemöte går att visa och kopiera men inte ändra. Redigeraren har text och instruktioner för båda dokumenten och en lista över fälten.
+- Byt mall på ett bearbetat möte och skriv om dokumenten från samma transkript.
+- Appen går att starta utan terminal, till exempel från en genväg med `pythonw`.
+- Försök igen visas också när bearbetningen inte blev klar, till exempel för att appen stängdes.
+- llama-server och whisper avslutas alltid med appen, också om den stängs mitt i bearbetningen (Windows jobbobjekt).
+- Raderingskontrollen körs varje timme medan appen är igång, också när den bara ligger i aktivitetsfältet.
+- Radera möte byter först namn på mappen, så att en låst fil inte lämnar kvar halva mötet. Rester tas bort vid nästa kontroll.
+- Vyn GDPR med förslag till styrelsebeslut, information till medlemmarna och samtyckespåminnelse, var och en med Kopiera. Samtyckespåminnelsen går också att kopiera i Nytt möte.
+- Checklista i Nytt möte tills styrelsen har beslutat och medlemmarna är informerade. Inspelning går ändå.
+- Kontakt för frågor om inspelning i vyn Föreningen.
+- Radera möte: tar bort hela mötet direkt och loggar det.
+- Redigera Sammanfattning och Anteckningar i appen. Exporten tar med ändringarna, och märkningen "AI-genererat utkast" finns alltid kvar.
+- Radera repliker ur transkriptet, en i taget eller flera med Skift. De försvinner också ur anteckningarnas transkript, och raderingen loggas utan innehåll.
+- Skriv om frågar först om dokumenten har rättats för hand.
+- Ikon i aktivitetsfältet med meny (spela in, paus, känslig punkt, stoppa, avsluta). Den blir röd under inspelning.
+- Ctrl+Alt+M startar en inspelning och pausar eller fortsätter sedan.
+- Fönstret göms i stället för att stängas medan appen spelar in eller bearbetar.
+- Windows-meddelanden när dokumenten är klara eller bearbetningen stannade, och 3 dagar innan anteckningarna raderas. Bara datum, inga namn.
+- Vyn Föreningen: föreningens namn, styrelsen (namn och roll) och ordlistan. Sparas som de textfiler språkmodellen redan läser.
+- Närvaro och dagordning i Nytt möte. Närvaron går att ändra i mötesvyn, och sedan skrivs dokumenten om. Ingen är förbockad.
+- Dagordningen och närvaron raderas efter 15 dagar, tillsammans med anteckningarna.
 - Kommandot `export` sparar ett dokument som Word eller Markdown från kommandoraden.
 - PRODUCT.md beskriver användarna, löftena och principerna för gränssnittet.
 - Ett möte visas i flikarna Sammanfattning, Anteckningar och Transkript. Talare får namn direkt i transkriptet, med förslag från styrelselistan, och Skriv om dokumenten skriver dem på nytt med namnen.

@@ -31,6 +31,14 @@ uv run moteinspelaren app
 
 Där väljer du Samtal eller Fysiskt möte och trycker på Spela in. När du stoppar skrivs texten, talarna och dokumenten fram av sig själv. Möten du redan spelat in finns till vänster.
 
+Dokumenten är utkast som du ska granska. Tryck på **Redigera** i fliken Sammanfattning eller Anteckningar för att rätta texten (`#` blir rubrik, `-` blir punkt). Exporten tar med dina ändringar. Märkningen "AI-genererat utkast" går inte att ta bort. Skriver du om dokumenten senare frågar appen först, eftersom dina rättningar då försvinner. I fliken Transkript kan du radera repliker, till exempel en känslig punkt som kom med i inspelningen. Tryck på papperskorgen vid en replik, och håll ned Skift för att välja flera i rad. De raderas för alltid ur transkriptet och ur anteckningarnas transkript. Står något av det i punkterna rättar du det med Redigera.
+
+Appen har en ikon nere till höger i aktivitetsfältet. Den blir röd medan du spelar in. Högerklicka på den för att spela in, pausa, markera en känslig punkt, stoppa eller avsluta. **Ctrl+Alt+M** startar en inspelning med det som är valt i Nytt möte. Under inspelningen pausar och fortsätter samma tangenter. Stoppa gör du med knappen eller i ikonens meny, så att du inte avslutar mötet av misstag. Stänger du fönstret medan appen spelar in eller bearbetar göms det bara, och arbetet fortsätter. Windows visar ett meddelande när dokumenten är klara och 3 dagar innan anteckningarna raderas. Meddelandena innehåller bara mötets datum, aldrig namn eller text från mötet.
+
+Under **Föreningen** skriver du föreningens namn, styrelsen (namn och roll) och en ordlista med namn, slang och förkortningar. I Nytt möte bockar du sedan för vilka som är med och kan skriva dagordningen. Glömde du närvaron går den att ändra efteråt under Transkript, och sedan trycker du på Skriv om dokumenten. Bockar du inte för någon står bara de som sa sitt namn som deltagare. Närvaron och dagordningen raderas efter 15 dagar, tillsammans med anteckningarna.
+
+Under **Mallar** bestämmer du hur dokumenten ser ut. Kopiera standardmallen, ändra texten eller instruktionerna till språkmodellen och spara. En mall kan exporteras som fil och importeras på en annan dator. På ett möte kan du välja en annan mall och trycka på Skriv om med mallen; transkriptet används igen, så det går fort.
+
 Med Exportera sparar du dokumentet i den öppna fliken som Word, PDF eller Markdown, eller kopierar det till Notion. Anteckningarna tar med transkriptet. **Appen raderar inte exporterade filer.** Radera dem själv när protokollet är justerat.
 
 Allt går också att göra från kommandoraden. Spela in ett möte (tryck P för paus, K för känslig punkt, S för stopp):
@@ -86,7 +94,7 @@ uv run moteinspelaren process                      # alla steg som inte är klar
 
 Språkmodellen får aldrig hitta på namn eller datum. Ett namn som inte sades och inte står i `styrelse.txt`, eller ett datum som inte sades, blir "ej angivet". Varje beslut och att-göra har en tidsstämpel, så du kan kontrollera det i transkriptet. Båda dokumenten märks "AI-genererat utkast – granska innan justering".
 
-Valfria filer:
+Valfria filer (allt detta går också att ändra i fönstret):
 
 - `dagordning.txt` i mötesmappen: en punkt per rad. Anteckningarna följer då dagordningen.
 - `installningar.toml` i `%LOCALAPPDATA%\Moteinspelaren`: `organisation = "Föreningens namn"`.
@@ -141,6 +149,8 @@ whisper.cpp v1.9.6, eget bygge b2. Testljudet är en svensk mening på 18,8 s, i
 ## Ansvar och personuppgifter
 
 Appen skickar ingen data till utvecklaren eller någon annan. Föreningen som använder appen är personuppgiftsansvarig för sina inspelningar. Programvaran levereras i befintligt skick, utan garanti (se [LICENSE](LICENSE)). Mer om radering och GDPR finns i [PLAN.md](PLAN.md#gdpr-ansvar-och-säkerhet).
+
+Under **GDPR** i appen finns tre texter att kopiera: ett förslag till styrelsebeslut, information till medlemmarna och en samtyckespåminnelse att klistra in i chatten före varje möte. Texterna får föreningens namn och kontaktperson från vyn Föreningen. De är förslag, inte juridisk rådgivning. En checklista ("styrelsen har beslutat", "medlemmarna är informerade") visas i Nytt möte tills båda punkterna är ibockade. Knappen **Radera möte** längst ner i mötesvyn tar bort allt om mötet direkt, också sammanfattningen. Raderingen loggas som "hela mötet". Filer du har exporterat raderas inte.
 
 ## Dokumentation
 

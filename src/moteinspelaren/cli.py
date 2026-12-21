@@ -40,8 +40,10 @@ MEETING_HELP = "Mötets id, t.ex. 2026-12-19_1830. Standard: senaste."
 
 def main(argv: list[str] | None = None) -> int:
     # Windows pipes default to the ANSI code page, which garbles å, ä and ö.
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stderr.reconfigure(encoding="utf-8")
+    # Started from a shortcut (pythonw) there is no console, and both are None.
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None:
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(
         prog="moteinspelaren",
         description="Spelar in möten och skriver svenska anteckningar, helt offline.",

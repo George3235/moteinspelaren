@@ -116,3 +116,26 @@ def test_a_meeting_without_speech_is_done_and_its_audio_deleted(meeting):
     assert not (meeting / "mic.wav").exists()
     summary = (meeting / templates.SUMMARY).read_text("utf-8")
     assert "Inget tal hittades" in summary and "AI-genererat utkast" in summary
+
+
+def test_agenda_and_attendance_go_with_the_notes_after_15_days(meeting):
+    (meeting / "dagordning.txt").write_text("1. Läger\n", "utf-8")
+    meetings.write_meta(meeting, meetings.read_meta(meeting) | {"narvaro": ["Anna"]})
+    later = datetime.now().astimezone() + timedelta(days=16)
+    retention.purge_expired(later)
+    assert not (meeting / "dagordning.txt").exists()
+    assert "narvaro" not in meetings.read_meta(meeting)
+    assert "närvaro" in (meeting.parent.parent / "loggar" / "radering.log").read_text("utf-8")
+
+
+def test_reminder_three_days_before_deletion_is_given_once(meeting):
+    started = datetime.fromisoformat(meetings.read_meta(meeting)["startad"])
+    assert retention.reminders_due(started + timedelta(days=11)) == []
+    assert retention.reminders_due(started + timedelta(days=12, minutes=1)) == [meeting.name]
+    assert retention.reminders_due(started + timedelta(days=13)) == []  # only once
+
+
+def test_no_reminder_when_the_notes_are_already_gone(meeting):
+    (meeting / "transkript.json").unlink()
+    started = datetime.fromisoformat(meetings.read_meta(meeting)["startad"])
+    assert retention.reminders_due(started + timedelta(days=14)) == []

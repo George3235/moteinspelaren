@@ -22,6 +22,11 @@
     <symbol id="i-room" viewBox="0 0 16 16"><rect x="5.5" y="2" width="5" height="8" rx="2.5"/><path d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V14"/></symbol>
     <symbol id="i-export" viewBox="0 0 16 16"><path d="M8 2.5v7.5M5 5.5l3-3 3 3M3 10.5v2a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M5 6.5l3 3 3-3"/></symbol>
+    <symbol id="i-template" viewBox="0 0 16 16"><rect x="3" y="2" width="10" height="12" rx="1.5"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></symbol>
+    <symbol id="i-people" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.25"/><path d="M2 13c.4-2.2 2-3.5 4-3.5s3.6 1.3 4 3.5"/><circle cx="11.25" cy="6" r="1.75"/><path d="M11 9.5c1.6 0 2.7 1 3 2.75"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 3l2.5 2.5-7 7H3.5V10z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5.2-5 6-2.8-.8-5-3-5-6V4z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5h-.5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v.5"/></symbol>
     <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></symbol>
   </svg>
 
@@ -30,6 +35,15 @@
       <div class="brand">Mötesinspelaren</div>
       <button type="button" class="new-meeting" id="new-meeting">
         <svg class="icon"><use href="#i-plus"/></svg>Nytt möte
+      </button>
+      <button type="button" class="new-meeting" id="nav-templates">
+        <svg class="icon"><use href="#i-template"/></svg>Mallar
+      </button>
+      <button type="button" class="new-meeting" id="nav-association">
+        <svg class="icon"><use href="#i-people"/></svg>Föreningen
+      </button>
+      <button type="button" class="new-meeting" id="nav-gdpr">
+        <svg class="icon"><use href="#i-shield"/></svg>GDPR
       </button>
       <h2 class="list-heading">Möten</h2>
       <ul class="meeting-list" id="meeting-list"></ul>
@@ -42,6 +56,11 @@
         <div class="record-setup" id="record-setup">
           <h1 id="record-title">Nytt möte</h1>
           <p class="lead">Välj hur mötet hålls och tryck på Spela in. Texten, talarna och dokumenten tas fram när du stoppar.</p>
+          <aside class="gdpr-reminder" id="gdpr-reminder" aria-labelledby="gdpr-reminder-title" hidden>
+            <h2 id="gdpr-reminder-title">Innan föreningen börjar spela in</h2>
+            <div class="gdpr-checks" data-checklist></div>
+            <button type="button" class="link" id="gdpr-reminder-open">Visa förslag till beslut och informationstext</button>
+          </aside>
 
           <fieldset class="segmented">
             <legend>Typ av möte</legend>
@@ -62,6 +81,17 @@
               <input type="number" id="count" min="1" max="20" inputmode="numeric" placeholder="Vet inte">
             </label>
           </div>
+          <fieldset class="attendance" id="record-attendance">
+            <legend>Vilka är med?</legend>
+            <div class="checks" id="record-present"></div>
+            <p class="hint" id="record-present-empty">Lägg in styrelsen under Föreningen, så kan du bocka för vilka som är med. Då fylls Deltagare och Frånvarande i av sig själv.</p>
+          </fieldset>
+          <label class="field agenda"><span>Dagordning <span class="optional">(valfritt)</span></span>
+            <textarea id="agenda" placeholder="En punkt per rad, till exempel&#10;Sommarläger&#10;Ekonomi"></textarea>
+          </label>
+          <p class="hint consent-row">Klistra in samtyckespåminnelsen i chatten innan ni börjar.
+            <button type="button" class="secondary small copy-consent"><svg class="icon"><use href="#i-copy"/></svg>Kopiera påminnelsen</button>
+          </p>
           <p class="hint">Låt alla säga sitt namn, till exempel ”Hej, det här är Anna”. Då får talarna sina namn direkt. Det går också senare i mötet.</p>
 
           <button type="button" class="record-button" id="start">
@@ -90,6 +120,11 @@
           <div>
             <h1 id="meeting-title"></h1>
             <p class="meeting-meta" id="meeting-meta"></p>
+            <div class="template-row" id="template-row">
+              <label for="meeting-template">Mall</label>
+              <select id="meeting-template"></select>
+              <button type="button" class="secondary small" id="rewrite-template">Skriv om med mallen</button>
+            </div>
           </div>
           <button type="button" class="secondary export-trigger" id="export-trigger" aria-haspopup="menu"
                   aria-expanded="false" commandfor="export-menu" command="toggle-popover">
@@ -125,10 +160,30 @@
             <button type="button" id="tab-transcript" aria-selected="false">Transkript</button>
           </div>
           <div role="tabpanel" id="panel-summary" aria-labelledby="tab-summary" tabindex="0">
+            <div class="doc-tools"><button type="button" class="secondary small edit-doc" data-doc="summary"><svg class="icon"><use href="#i-pencil"/></svg>Redigera</button></div>
             <div class="doc" id="summary"></div>
+            <form class="doc-edit" id="summary-edit" hidden>
+              <label class="field">Texten <span class="optional">(# blir rubrik, - blir punkt)</span>
+                <textarea spellcheck="true"></textarea>
+              </label>
+              <div class="form-actions">
+                <button type="submit" class="primary">Spara</button>
+                <button type="button" class="secondary cancel-edit">Avbryt</button>
+              </div>
+            </form>
           </div>
           <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" hidden>
+            <div class="doc-tools"><button type="button" class="secondary small edit-doc" data-doc="notes"><svg class="icon"><use href="#i-pencil"/></svg>Redigera</button></div>
             <div class="doc" id="notes"></div>
+            <form class="doc-edit" id="notes-edit" hidden>
+              <label class="field">Texten <span class="optional">(# blir rubrik, - blir punkt)</span>
+                <textarea spellcheck="true"></textarea>
+              </label>
+              <div class="form-actions">
+                <button type="submit" class="primary">Spara</button>
+                <button type="button" class="secondary cancel-edit">Avbryt</button>
+              </div>
+            </form>
           </div>
           <div role="tabpanel" id="panel-transcript" aria-labelledby="tab-transcript" hidden>
             <div class="transcript-wrap">
@@ -137,13 +192,142 @@
                 <p class="hint">Ge talarna namn. Dokumenten skrivs om med namnen när du trycker på Skriv om.</p>
                 <ul id="speakers"></ul>
                 <datalist id="board"></datalist>
+                <div class="attendance" id="meeting-attendance">
+                  <h2>Vilka var med?</h2>
+                  <p class="hint">Bocka för alla som var med, även de som inte sa något. Bockar du inte för någon står bara de som sa sitt namn som deltagare.</p>
+                  <div class="checks" id="meeting-present"></div>
+                </div>
                 <button type="button" class="secondary" id="rewrite" hidden>Skriv om dokumenten</button>
                 <p class="error" id="rename-error" role="alert" hidden></p>
               </section>
-              <ol class="transcript" id="transcript"></ol>
+              <div class="transcript-side">
+                <div class="delete-bar" id="delete-bar" hidden>
+                  <span id="delete-count" role="status"></span>
+                  <button type="button" class="danger small" id="delete-lines">Radera</button>
+                  <button type="button" class="secondary small" id="delete-cancel">Avbryt</button>
+                </div>
+                <p class="hint transcript-hint" id="transcript-hint">Vill du ta bort något ur transkriptet, till exempel en känslig punkt? Tryck på papperskorgen vid en replik. Håll ned Skift för att välja flera i rad.</p>
+                <ol class="transcript" id="transcript"></ol>
+              </div>
             </div>
           </div>
         </div>
+        <footer class="meeting-footer">
+          <button type="button" class="secondary small" id="delete-meeting"><svg class="icon"><use href="#i-trash"/></svg>Radera möte</button>
+          <span class="hint">Tar bort allt om mötet direkt, också sammanfattningen. Exporterade filer raderas inte.</span>
+        </footer>
+      </section>
+
+      <!-- Templates -->
+      <section class="view" id="view-templates" aria-labelledby="templates-title" hidden>
+        <div class="view-head">
+          <h1 id="templates-title">Mallar</h1>
+          <button type="button" class="secondary" id="import-template">Importera mall</button>
+        </div>
+        <p class="lead">En mall bestämmer hur anteckningarna och sammanfattningen ser ut och vad språkmodellen ska tänka på. Standardmallen går inte att ändra, men du kan kopiera den och ändra kopian.</p>
+        <ul class="template-list" id="template-list"></ul>
+        <p class="error" id="templates-error" role="alert" hidden></p>
+      </section>
+
+      <section class="view" id="view-association" aria-labelledby="association-title" hidden>
+        <h1 id="association-title">Föreningen</h1>
+        <p class="lead">Namnen hjälper språkmodellen att stava rätt och att aldrig hitta på någon. Allt sparas bara på den här datorn.</p>
+        <form id="association-form" class="template-form">
+          <label class="field">Föreningens namn
+            <input type="text" id="a-name" maxlength="80" placeholder="Föreningen">
+          </label>
+          <label class="field">Kontakt för frågor om inspelning <span class="optional">(namn eller e-post, står i GDPR-texterna)</span>
+            <input type="text" id="a-contact" maxlength="80">
+          </label>
+          <fieldset class="template-part">
+            <legend>Styrelsen</legend>
+            <p class="hint">Används när du bockar för närvaro och ger talare namn.</p>
+            <ul class="board" id="a-board"></ul>
+            <div><button type="button" class="secondary small" id="a-add"><svg class="icon"><use href="#i-plus"/></svg>Lägg till person</button></div>
+          </fieldset>
+          <fieldset class="template-part">
+            <legend>Ordlista</legend>
+            <label class="field">Namn, slang och förkortningar som föreningen använder, ett per rad. Skriv gärna en förklaring: käka = äta
+              <textarea id="a-glossary" spellcheck="false"></textarea>
+            </label>
+          </fieldset>
+          <div class="form-actions">
+            <button type="submit" class="primary">Spara</button>
+          </div>
+          <p class="error" id="association-error" role="alert" hidden></p>
+        </form>
+      </section>
+
+      <section class="view" id="view-gdpr" aria-labelledby="gdpr-title" hidden>
+        <h1 id="gdpr-title">GDPR</h1>
+        <p class="lead">Styrelsen ansvarar för inspelningarna. Här finns förslag på texter som gör det enkelt att göra rätt. De är förslag, inte juridisk rådgivning. Kopiera dem och ändra det som inte stämmer för er.</p>
+        <section class="gdpr-part" aria-labelledby="gdpr-check-title">
+          <h2 id="gdpr-check-title">Checklista</h2>
+          <div class="gdpr-checks" data-checklist></div>
+        </section>
+        <section class="gdpr-part" aria-labelledby="gdpr-decision-title">
+          <div class="gdpr-head">
+            <h2 id="gdpr-decision-title">1. Förslag till styrelsebeslut</h2>
+            <button type="button" class="secondary small" data-copy="beslut"><svg class="icon"><use href="#i-copy"/></svg>Kopiera</button>
+          </div>
+          <p class="hint">Ta beslutet på ett styrelsemöte och skriv in det i protokollet.</p>
+          <div class="gdpr-text" id="gdpr-beslut"></div>
+        </section>
+        <section class="gdpr-part" aria-labelledby="gdpr-info-title">
+          <div class="gdpr-head">
+            <h2 id="gdpr-info-title">2. Information till medlemmarna</h2>
+            <button type="button" class="secondary small" data-copy="information"><svg class="icon"><use href="#i-copy"/></svg>Kopiera</button>
+          </div>
+          <p class="hint">Skicka den till medlemmarna eller lägg den där ni brukar informera.</p>
+          <div class="gdpr-text" id="gdpr-information"></div>
+        </section>
+        <section class="gdpr-part" aria-labelledby="gdpr-consent-title">
+          <div class="gdpr-head">
+            <h2 id="gdpr-consent-title">3. Samtyckespåminnelse</h2>
+            <button type="button" class="secondary small" data-copy="samtycke"><svg class="icon"><use href="#i-copy"/></svg>Kopiera</button>
+          </div>
+          <p class="hint">Klistra in den i chatten före varje möte. Den finns också i Nytt möte.</p>
+          <div class="gdpr-text" id="gdpr-samtycke"></div>
+        </section>
+      </section>
+
+      <section class="view" id="view-template-edit" aria-labelledby="edit-title" hidden>
+        <h1 id="edit-title">Redigera mall</h1>
+        <p class="hint" id="edit-readonly" hidden>Standardmallen går inte att ändra. Gör en kopia om du vill ändra något.</p>
+        <form id="template-form" class="template-form">
+          <label class="field">Namn
+            <input type="text" id="t-name" maxlength="60" required>
+          </label>
+          <fieldset class="template-part">
+            <legend>Mötesanteckningar</legend>
+            <label class="field">Text
+              <textarea id="t-notes-text" class="code" spellcheck="false"></textarea>
+            </label>
+            <label class="field">Instruktioner till språkmodellen
+              <textarea id="t-notes-instr"></textarea>
+            </label>
+          </fieldset>
+          <fieldset class="template-part">
+            <legend>Sammanfattning</legend>
+            <label class="field">Text
+              <textarea id="t-summary-text" class="code" spellcheck="false"></textarea>
+            </label>
+            <label class="field">Instruktioner till språkmodellen
+              <textarea id="t-summary-instr"></textarea>
+            </label>
+          </fieldset>
+          <details class="fields-help">
+            <summary>Fält du kan skriva i texten</summary>
+            <p class="hint">Appen byter ut fälten mot det som hände på mötet. Sammanfattningen sparas längre än 15 dagar och får därför inte innehålla {punkter} eller {transkript}.</p>
+            <dl id="t-fields"></dl>
+          </details>
+          <div class="form-actions">
+            <button type="submit" class="primary" id="t-save">Spara</button>
+            <button type="button" class="secondary" id="t-copy">Gör en kopia</button>
+            <button type="button" class="secondary" id="t-back">Tillbaka</button>
+          </div>
+          <p class="error" id="template-error" role="alert" hidden></p>
+        </form>
       </section>
 
       <p class="status" id="status" role="status"></p>
@@ -151,5 +335,14 @@
   </div>
   <!-- Only shown when WebView2 prints a PDF -->
   <div class="doc print-doc" id="print-view"></div>
+
+  <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text" closedby="any">
+    <h1 id="confirm-title"></h1>
+    <p id="confirm-text"></p>
+    <form method="dialog" class="form-actions">
+      <button value="ok" class="danger" id="confirm-ok"></button>
+      <button value="" class="secondary" autofocus>Avbryt</button>
+    </form>
+  </dialog>
 </body>
 </html>

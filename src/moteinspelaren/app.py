@@ -14,8 +14,12 @@ from datetime import datetime
 from pathlib import Path
 
 from moteinspelaren import (
+    association,
+    children,
     diarize,
+    editing,
     export,
+    gdpr,
     hardware,
     llm,
     meetings,
@@ -47,7 +51,7 @@ STEP_TEXT = {
     diarize.STEP: "Delar upp per talare",
     summarize.STEP: "Skriver dokumenten",
 }
-TRANSCRIPT_HEADING = "\n---\n## Transkript"
+AGENDA = "dagordning.txt"
 
 
 class Api:
@@ -63,6 +67,7 @@ class Api:
         self._tier: Tier | None = None
         self._gpu = False
         self._window = None  # set by run(); private, so the page cannot reach it
+        self._on_processed = lambda meeting_id, ok: None  # set by the tray icon
 
     # --- Lists ---------------------------------------------------------------
 
@@ -70,7 +75,7 @@ class Api:
         retention.purge_expired()
         return {
             "moten": [_summary_item(folder) for folder in _meeting_folders()],
-            "mallar": _template_names(),
+            "mallar": templates.listed(),
             "niva": self._hardware()[0].label,
         }
 
@@ -83,7 +88,13 @@ class Api:
         item |= {
             "sammanfattning": _read(folder / templates.SUMMARY),
             "finns": {kind: (folder / name).exists() for kind, name in export.KINDS.items()},
-            "anteckningar": notes.split(TRANSCRIPT_HEADING)[0],
+            "mall": meetings.read_meta(folder).get("mall") or templates.STANDARD,
+            "har_transkript": (folder / transcribe.TRANSCRIPT).exists(),
+            "narvaro": meetings.read_meta(folder).get("narvaro", []),
+            "dagordning": _read(folder / AGENDA),
+            "forslag": diarize.board_names(paths.data_dir()),
+            "anteckningar": notes.split(editing.TRANSCRIPT_HEADING)[0],
+            "redigerad": meetings.read_meta(folder).get("redigerad", []),
             "transkript": [],
             "talare": [],
         }
@@ -109,7 +120,6 @@ class Api:
             }
             for label, name in names.items()
         ]
-        item["forslag"] = diarize.board_names(paths.data_dir())
         return item
 
     def rename(self, meeting_id: str, old: str, new: str) -> dict:
@@ -121,6 +131,28 @@ class Api:
         except (diarize.DiarizeError, transcribe.TranscribeError) as error:
             return {"fel": str(error)}
         return self.meeting(meeting_id)
+
+    # --- Corrections -----------------------------------------------------------
+
+    def editable(self, meeting_id: str, kind: str) -> dict:
+        folder = meetings.find(meeting_id)
+        if folder is None:
+            return {"fel": "Mötet finns inte längre."}
+        return _user_errors(lambda: {"text": editing.editable(folder, kind)})
+
+    def save_document(self, meeting_id: str, kind: str, text: str) -> dict:
+        folder = meetings.find(meeting_id)
+        if folder is None:
+            return {"fel": "Mötet finns inte längre."}
+        result = _user_errors(lambda: editing.save_document(folder, kind, text) or {})
+        return result if "fel" in result else self.meeting(meeting_id)
+
+    def delete_lines(self, meeting_id: str, lines: list[dict]) -> dict:
+        folder = meetings.find(meeting_id)
+        if folder is None:
+            return {"fel": "Mötet finns inte längre."}
+        result = _user_errors(lambda: {"antal": editing.delete_lines(folder, lines)})
+        return result if "fel" in result else self.meeting(meeting_id) | result
 
     # --- Export --------------------------------------------------------------
 
@@ -160,9 +192,112 @@ class Api:
         log.info("exported a document as %s", fmt)  # no path: it can hold names
         return {"fil": path.name}
 
+    # --- The association: name, board, word list ---------------------------------
+
+    def association(self) -> dict:
+        return association.read()
+
+    def save_association(self, data: dict) -> dict:
+        try:
+            association.save(data)
+        except association.AssociationError as error:
+            return {"fel": str(error)}
+        except OSError:
+            return {"fel": "Listorna gick inte att spara."}
+        return association.read()
+
+    def set_attendance(self, meeting_id: str, names: list[str]) -> dict:
+        """Who was there. Used when the documents are written (again)."""
+        folder = meetings.find(meeting_id)
+        if folder is None:
+            return {"fel": "Mötet finns inte längre."}
+        meetings.write_meta(folder, _with_attendance(meetings.read_meta(folder), names))
+        return {}
+
+    # --- GDPR ------------------------------------------------------------------
+
+    def gdpr(self) -> dict:
+        return {"texter": gdpr.texts(), "checklista": gdpr.checklist()}
+
+    def tick_gdpr(self, key: str, done: bool) -> dict:
+        try:
+            return gdpr.tick(key, done)
+        except ValueError:
+            return {"fel": "Okänd punkt i checklistan."}
+
+    def delete_meeting(self, meeting_id: str) -> dict:
+        """Radera möte: everything about the meeting, at once."""
+        folder = meetings.find(meeting_id)
+        if folder is None:
+            return {"fel": "Mötet finns inte längre."}
+        with self._lock:
+            recording = self._recorder is not None and self._recorder.folder.name == folder.name
+            if recording or (not self._work["klar"] and self._work["mote"] == folder.name):
+                return {"fel": "Mötet spelas in eller bearbetas just nu. Vänta tills det är klart."}
+            try:
+                retention.delete_meeting(folder)
+            except OSError:
+                return {
+                    "fel": "Allt gick inte att radera. Stäng program som har en fil från "
+                    "mötet öppen och försök igen."
+                }
+        return {}
+
+    # --- Templates -------------------------------------------------------------
+
+    def template(self, template_id: str) -> dict:
+        return _user_errors(lambda: templates.source(template_id) | {"falt": templates.FIELDS})
+
+    def save_template(self, template_id: str | None, data: dict) -> dict:
+        return _user_errors(lambda: {"id": templates.save(template_id, data)})
+
+    def copy_template(self, template_id: str) -> dict:
+        return _user_errors(lambda: {"id": templates.copy(template_id)})
+
+    def delete_template(self, template_id: str) -> dict:
+        return _user_errors(lambda: templates.delete(template_id) or {})
+
+    def export_template(self, template_id: str) -> dict:
+        name = templates.source(template_id)["namn"]
+        path = self._ask_path(f"Mall {name}.toml", "toml")
+        if path is None:
+            return {"avbrutet": True}
+        try:
+            templates.export_to(template_id, path)
+        except OSError:
+            return {"fel": "Filen gick inte att spara."}
+        return {"fil": path.name}
+
+    def import_template(self) -> dict:
+        path = self._ask_open("toml")
+        if path is None:
+            return {"avbrutet": True}
+        return _user_errors(lambda: {"id": templates.import_from(path)})
+
+    def rewrite(self, meeting_id: str, template_id: str) -> dict:
+        """Write the documents again with another template, from the same transcript."""
+        folder = meetings.find(meeting_id)
+        if folder is None:
+            return {"fel": "Mötet finns inte längre."}
+        if not (folder / transcribe.TRANSCRIPT).exists():
+            return {"fel": "Transkriptet är raderat, så dokumenten kan inte skrivas om."}
+        try:
+            templates.load(template_id)
+        except templates.TemplateError as error:
+            return {"fel": str(error)}
+        meetings.write_meta(folder, meetings.read_meta(folder) | {"mall": template_id})
+        return self.process(meeting_id)
+
     # --- Recording -----------------------------------------------------------
 
-    def start_recording(self, mode: str, template: str | None, count: int | None) -> dict:
+    def start_recording(
+        self,
+        mode: str,
+        template: str | None,
+        count: int | None,
+        present: list[str] | None = None,
+        agenda: str = "",
+    ) -> dict:
         with self._lock:
             if self._recorder is not None:
                 return {"fel": "En inspelning pågår redan."}
@@ -174,7 +309,8 @@ class Api:
                 return {"fel": str(error)}
             folder = meetings.new_meeting(mode)
             meta = meetings.read_meta(folder)
-            meetings.write_meta(folder, meta | {"mall": template or None, "antal": count or None})
+            meta |= {"mall": template or None, "antal": count or None}
+            meetings.write_meta(folder, _with_attendance(meta, present or []))
             recorder = self._recorder_factory(folder, mode)
             try:
                 recorder.start()
@@ -182,6 +318,9 @@ class Api:
                 meetings.remove_if_empty(folder)
                 message = str(error) if isinstance(error, RecordingError) else DEVICE_ERROR
                 return {"fel": message}
+            # Only now: a failed start removes the folder, which must then be empty.
+            if agenda.strip():
+                (folder / AGENDA).write_text(agenda.strip() + "\n", "utf-8")
             self._recorder = recorder
         threading.Thread(target=self._keep_recording, args=(recorder,), daemon=True).start()
         return self.recording_state()
@@ -238,6 +377,11 @@ class Api:
         with self._lock:
             return dict(self._work)
 
+    def is_busy(self) -> bool:
+        """Recording or processing: closing the window should then only hide it."""
+        with self._lock:
+            return self._recorder is not None or not self._work["klar"]
+
     # --- Internals -----------------------------------------------------------
 
     def _with_recorder(self, action) -> dict:
@@ -285,7 +429,7 @@ class Api:
                 tier,
                 gpu,
                 template,
-                None,
+                meta.get("narvaro") or None,  # none ticked: names said in the meeting (Q78)
                 meta.get("antal"),
                 report=lambda text: step(text.rstrip(" …")),
                 track_progress=track,
@@ -293,13 +437,16 @@ class Api:
             )
         except USER_ERRORS as error:
             self._set_work(fel=str(error), klar=True)
+            self._on_processed(folder.name, False)
             return
         except Exception as error:
             # Only the type: an error message can quote transcript text.
             log.error("processing failed: %s", type(error).__name__)
             self._set_work(fel="Något gick fel. Ljudet finns kvar, försök igen.", klar=True)
+            self._on_processed(folder.name, False)
             return
         self._set_work(text="Klart", procent=100, klar=True)
+        self._on_processed(folder.name, True)
 
     def _ask_path(self, name: str, fmt: str) -> Path | None:
         import webview
@@ -315,6 +462,14 @@ class Api:
             return None
         path = Path(answer if isinstance(answer, str) else answer[0])
         return path if path.suffix.lower() == f".{fmt}" else path.with_name(f"{path.name}.{fmt}")
+
+    def _ask_open(self, fmt: str) -> Path | None:
+        import webview
+
+        answer = self._window.create_file_dialog(
+            webview.FileDialog.OPEN, directory=str(Path.home()), file_types=(FILE_TYPES[fmt],)
+        )
+        return Path(answer[0]) if answer else None
 
     def _print_pdf(self, path: Path) -> None:
         """WebView2 prints the page to a file; the page's print styles show only the document."""
@@ -344,7 +499,29 @@ FILE_TYPES = {
     "md": "Markdown (*.md)",
     "docx": "Word-dokument (*.docx)",
     "pdf": "PDF (*.pdf)",
+    "toml": "Mall (*.toml)",
 }
+
+
+def _with_attendance(meta: dict, names: list[str]) -> dict:
+    # Only stored when someone is ticked; nobody ticked means "not known" (Q78).
+    names = list(dict.fromkeys(" ".join(str(n).split()) for n in names if str(n).strip()))
+    meta = {k: v for k, v in meta.items() if k != "narvaro"}
+    return meta | {"narvaro": names} if names else meta
+
+
+def _user_errors(action) -> dict:
+    try:
+        return action()
+    except (
+        templates.TemplateError,
+        editing.EditError,
+        export.ExportError,
+        transcribe.TranscribeError,
+    ) as error:
+        return {"fel": str(error)}
+    except OSError:
+        return {"fel": "Filen gick inte att läsa eller spara. Är den öppen i ett annat program?"}
 
 
 def _meeting_folders() -> list[Path]:
@@ -377,12 +554,6 @@ def _summary_item(folder: Path) -> dict:
     }
 
 
-def _template_names() -> list[str]:
-    own = paths.data_dir() / "mallar"
-    names = sorted(p.stem for p in own.glob("*.toml")) if own.exists() else []
-    return [templates.STANDARD] + [n for n in names if n != templates.STANDARD]
-
-
 def _read(path: Path) -> str:
     return path.read_text("utf-8") if path.exists() else ""
 
@@ -391,6 +562,7 @@ def run() -> None:
     """Open the window. Blocks until it is closed."""
     import webview  # only the window needs it; tests and the CLI do not
 
+    children.end_with_this_process()  # llama-server and whisper end with the app
     api = Api()
     api._window = webview.create_window(
         "Mötesinspelaren",
@@ -406,4 +578,8 @@ def run() -> None:
     )
     # WebView2 keeps its cache under our own data folder and forgets it on close.
     storage = paths.data_dir() / "webview"
-    webview.start(private_mode=True, storage_path=str(storage), http_server=False)
+    from moteinspelaren import tray  # Windows only, like the window itself
+
+    webview.start(
+        tray.attach, (api,), private_mode=True, storage_path=str(storage), http_server=False
+    )

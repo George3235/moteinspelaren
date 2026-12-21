@@ -11,11 +11,10 @@ import hashlib
 import json
 import logging
 import re
-import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
-from moteinspelaren import diarize, downloads, meetings, paths, transcribe
+from moteinspelaren import association, diarize, downloads, meetings, paths, transcribe
 from moteinspelaren.filters import normalize
 from moteinspelaren.llm import LlmServer
 from moteinspelaren.templates import Template
@@ -446,13 +445,7 @@ def word_lists(folder: Path) -> tuple[list[str], str, list[str]]:
 
 
 def organisation() -> str:
-    path = paths.data_dir() / "installningar.toml"
-    if path.exists():
-        try:
-            return tomllib.loads(path.read_text("utf-8-sig")).get("organisation") or "Föreningen"
-        except tomllib.TOMLDecodeError:
-            log.warning("installningar.toml could not be read")
-    return "Föreningen"
+    return association.read_settings().get("organisation") or "Föreningen"
 
 
 def read_underlag(folder: Path) -> dict | None:

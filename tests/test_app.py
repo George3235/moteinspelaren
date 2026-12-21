@@ -84,7 +84,7 @@ def test_overview_lists_meetings_newest_first_with_the_standard_template(meeting
     meetings.new_meeting("fysiskt", now=datetime(2020, 1, 1, 10, 0).astimezone())
     data = make_api().overview()
     assert [m["id"] for m in data["moten"]][0] == meeting.name
-    assert data["mallar"][0] == templates.STANDARD
+    assert data["mallar"][0]["id"] == templates.STANDARD
     assert data["moten"][0]["klar"] is False
 
 
@@ -219,3 +219,123 @@ def test_document_gives_markdown_for_notion(meeting):
         "sammanfattning": False,
         "anteckningar": True,
     }
+
+
+def test_templates_through_the_bridge(tmp_path, monkeypatch):
+    api = make_api()
+    copy_id = api.copy_template(templates.STANDARD)["id"]
+    data = api.template(copy_id)
+    assert data["egen"] and "datum" in data["falt"]
+    assert api.save_template(copy_id, data | {"namn": "Årsmöte"}) == {"id": copy_id}
+    assert [m["namn"] for m in api.overview()["mallar"]] == ["Styrelsemöte", "Årsmöte"]
+    assert "fel" in api.save_template(templates.STANDARD, data)
+
+    monkeypatch.setattr(api, "_ask_path", lambda name, fmt: tmp_path / name)
+    assert api.export_template(copy_id) == {"fil": "Mall Årsmöte.toml"}
+    monkeypatch.setattr(api, "_ask_open", lambda fmt: tmp_path / "Mall Årsmöte.toml")
+    assert api.import_template()["id"] == "Årsmöte"  # the copy kept its file name
+    assert api.delete_template(copy_id) == {}
+    assert "fel" in api.delete_template(copy_id)
+
+
+def test_rewrite_with_another_template_keeps_the_transcript(meeting):
+    process = FakeProcess()
+    api = make_api(process)
+    copy_id = api.copy_template(templates.STANDARD)["id"]
+    assert "fel" in api.rewrite(meeting.name, "finns-inte")
+    api.rewrite(meeting.name, copy_id)
+    wait_until_done(api)
+    assert process.calls == [(meeting.name, copy_id, None)]
+    assert api.meeting(meeting.name)["mall"] == copy_id
+    (meeting / transcribe.TRANSCRIPT).unlink()
+    assert "raderat" in api.rewrite(meeting.name, copy_id)["fel"]
+
+
+def test_attendance_and_agenda_reach_the_processing():
+    process = FakeProcess()
+    calls = []
+    original = process.__call__
+
+    def record_present(folder, tier, gpu, template, present, count, **progress):
+        calls.append(present)
+        return original(folder, tier, gpu, template, present, count, **progress)
+
+    api = make_api(record_present)
+    state = api.start_recording(
+        "fysiskt", None, None, [" Anna  Ek", "Bertil", "Bertil"], "1. Läger\n"
+    )
+    folder = meetings.find(state["mote"])
+    assert (folder / "dagordning.txt").read_text("utf-8") == "1. Läger\n"
+    api.stop()
+    wait_until_done(api)
+    assert calls == [["Anna Ek", "Bertil"]]
+
+    assert api.set_attendance(folder.name, []) == {}
+    assert "narvaro" not in meetings.read_meta(folder)  # nobody ticked: not known
+
+
+def test_association_through_the_bridge():
+    api = make_api()
+    assert "fel" in api.save_association({"styrelse": [{"namn": "Ek, Anna"}]})
+    saved = api.save_association({"organisation": "UF", "styrelse": [{"namn": "Anna"}]})
+    assert saved["styrelse"] == [{"namn": "Anna", "roll": ""}]
+
+
+def test_busy_while_recording_and_told_when_processing_ends():
+    api = make_api()
+    told = []
+    api._on_processed = lambda meeting_id, ok: told.append(ok)
+    assert not api.is_busy()
+    state = api.start_recording("fysiskt", None, None)
+    assert api.is_busy()
+    api.stop()
+    wait_until_done(api)
+    assert not api.is_busy()
+    assert told == [True]
+    assert state["mote"]
+
+
+def test_told_when_processing_fails():
+    api = make_api(FakeProcess(error=RuntimeError("Anna sa något hemligt")))
+    told = []
+    api._on_processed = lambda meeting_id, ok: told.append(ok)
+    api.start_recording("fysiskt", None, None)
+    api.stop()
+    wait_until_done(api)
+    assert told == [False]
+
+
+def test_edits_through_the_bridge(meeting):
+    api = make_api()
+    assert api.editable(meeting.name, "anteckningar")["text"].startswith("# Anteckningar")
+    assert "fel" in api.editable(meeting.name, "okänt")
+    assert "fel" in api.delete_lines(meeting.name, [{"index": 0, "text": "fel text"}])
+    result = api.delete_lines(meeting.name, [{"index": 0, "text": "Hej"}])
+    assert result["antal"] == 1
+
+
+def test_delete_meeting_through_the_bridge(meeting):
+    api = make_api()
+    api.start_recording("fysiskt", None, None)
+    recording = api.recording_state()["mote"]
+    assert "fel" in api.delete_meeting(recording)  # not while it is being recorded
+    assert api.delete_meeting(meeting.name) == {}
+    assert meetings.find(meeting.name) is None
+    api.stop()
+    wait_until_done(api)
+
+
+def test_gdpr_through_the_bridge():
+    api = make_api()
+    assert api.tick_gdpr("gdpr_informerade", True)["gdpr_informerade"] is True
+    assert "fel" in api.tick_gdpr("x", True)
+    assert set(api.gdpr()["texter"]) == {"beslut", "information", "samtycke"}
+
+
+def test_failed_start_leaves_no_agenda_behind():
+    def broken(folder, mode):
+        return FakeRecorder(folder, mode, fail=RecordingError("Ingen mikrofon."))
+
+    api = make_api(recorder=broken)
+    assert api.start_recording("fysiskt", None, None, ["Anna"], "1. Hemligt\n")["fel"]
+    assert list(meetings.meetings_dir().iterdir()) == []

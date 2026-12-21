@@ -51,3 +51,21 @@ Svenska begrepp i appen och planen, och vad de heter i koden.
 | Skriv om dokumenten | `Api.process()` | Kör dokumentsteget igen, till exempel efter namnbyte |
 | Export | `export.py`, `Api.export()` | Spara ett dokument som Word, PDF eller Markdown |
 | Kopiera till Notion | `Api.document()`, `navigator.clipboard` | Dokumentet som Markdown i urklipp |
+| Egen mall | `templates.save()`, `mallar\<id>.toml` | En mall användaren har kopierat, importerat eller skrivit |
+| Skriv om med mallen | `Api.rewrite()` | Dokumenten skrivs igen med en annan mall från samma transkript |
+| Föreningen | `association.py` | Föreningens namn, styrelsen och ordlistan |
+| Styrelselista | `styrelse.txt`, `association.board()` | Namn och roll för varje styrelseledamot |
+| Närvaro | `narvaro` i `meta.json`, `Api.set_attendance()` | Vilka som var med på mötet |
+| Dagordning | `dagordning.txt` | Punkterna som skrevs före mötet |
+| Ikonen i aktivitetsfältet | `tray.py`, `Tray` | Ikonen nere till höger med menyn |
+| Kortkommando | `HOTKEY_TEXT`, `Tray._hotkey_loop()` | Ctrl+Alt+M |
+| Windows-meddelande | `Tray.notify()` | Meddelandet i hörnet av skärmen |
+| Påminnelse om radering | `retention.reminders_due()`, `paminnelse` i `meta.json` | Meddelandet 3 dagar innan anteckningarna raderas |
+| Redigera (dokument) | `editing.save_document()`, `Api.save_document()` | Rätta texten i Sammanfattning eller Anteckningar |
+| Radera repliker | `editing.delete_lines()`, `Api.delete_lines()` | Ta bort delar av transkriptet i efterhand |
+| Rättad för hand | `redigerad` i `meta.json` | Dokument som ändrats i appen |
+| GDPR-paketet | `gdpr.py` | Förslag till beslut, informationstext och samtyckespåminnelse |
+| Checklista | `gdpr.checklist()`, `gdpr_beslut`, `gdpr_informerade` | Styrelsen har beslutat, medlemmarna är informerade |
+| Kontakt | `kontakt` i `installningar.toml` | Vem man frågar om inspelningen |
+| Radera möte | `retention.delete_meeting()`, `Api.delete_meeting()` | Ta bort allt om ett möte direkt |
+| Jobbobjekt | `children.end_with_this_process()` | Gör att barnprogrammen avslutas med appen |

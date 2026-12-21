@@ -10,3 +10,5 @@ build/
 *.flac
 *.bin
 *.gguf
+# My local preview setup, points at a temp folder on one machine
+.claude/launch.json

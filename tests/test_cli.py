@@ -55,3 +55,15 @@ def test_rename_lists_speakers_then_renames(capsys):
 def test_diarize_refuses_an_impossible_speaker_count():
     with pytest.raises(SystemExit):
         cli.main(["diarize", "--antal", "0"])
+
+
+def test_app_starts_without_a_console(monkeypatch):
+    # A desktop shortcut runs pythonw, where stdout and stderr are None.
+    from moteinspelaren import app
+
+    started = []
+    monkeypatch.setattr(app, "run", lambda: started.append(True))
+    monkeypatch.setattr("sys.stdout", None)
+    monkeypatch.setattr("sys.stderr", None)
+    assert cli.main(["app"]) == 0
+    assert started == [True]
