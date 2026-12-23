@@ -72,4 +72,5 @@ Svenska begrepp i appen och planen, och vad de heter i koden.
 | Vald nivå | `niva`, `models.active_tier()` | Nivån användaren valt, annars den föreslagna |
 | Modeller som inte används | `models.unused_files()`, `Api.delete_unused_models()` | Filer på disken från andra nivåer än den valda |
 | Nedladdning | `models.Downloader` | Hämtar den valda nivåns modeller i bakgrunden |
+| Sök efter uppdatering | `updates.newer_version()`, `Api.check_update()` | Frågar GitHub om en nyare version finns |
 | Jobbobjekt | `children.end_with_this_process()` | Gör att barnprogrammen avslutas med appen |

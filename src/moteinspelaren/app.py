@@ -10,6 +10,7 @@ for its state a few times a second.
 import logging
 import threading
 import time
+import webbrowser
 from datetime import datetime
 from pathlib import Path
 
@@ -31,6 +32,7 @@ from moteinspelaren import (
     summarize,
     templates,
     transcribe,
+    updates,
 )
 from moteinspelaren.recording import TICK_S, Recorder, RecordingError
 from moteinspelaren.tiers import GIB, Tier, suggest_tier
@@ -68,6 +70,7 @@ class Api:
         self._work = {"mote": None, "text": "", "procent": None, "fel": None, "klar": True}
         self._info: hardware.Hardware | None = None
         self._downloader = models.Downloader()
+        self._new_version: str | None = None
         self._window = None  # set by run(); private, so the page cannot reach it
         self._on_processed = lambda meeting_id, ok: None  # set by the tray icon
 
@@ -275,6 +278,19 @@ class Api:
         except OSError:
             return {"fel": "Allt gick inte att radera. Starta om appen och försök igen."}
         return self.setup()
+
+    def check_update(self) -> dict:
+        """Sök efter uppdatering: the only call to GitHub besides downloading models."""
+        try:
+            self._new_version = updates.newer_version(__version__)
+        except updates.UpdateError as error:
+            return {"fel": str(error)}
+        return {"ny": self._new_version}
+
+    def open_update_page(self) -> dict:
+        if self._new_version:
+            webbrowser.open(updates.page_url(self._new_version))
+        return {}
 
     def finish_guide(self) -> dict:
         association.update_settings({"guide_klar": True})

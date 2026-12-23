@@ -34,6 +34,7 @@ flowchart LR
     app --> gdpr[gdpr.py<br>texter, checklista]
     gdpr --> association
     app --> models[models.py<br>vald nivå, nedladdning]
+    app --> updates[updates.py<br>frågar GitHub]
     models --> downloads
     models --> association
     editing --> retention
@@ -54,6 +55,7 @@ flowchart LR
 | `tiers.py` | Nivåerna och regeln som föreslår en nivå. |
 | `downloads.py` | Läser `manifest.toml`, laddar ner, fortsätter avbrutna nedladdningar, kontrollerar SHA-256 och packar upp zip. |
 | `models.py` | Vilken nivå som är vald (`niva` i `installningar.toml`, annars den föreslagna) och `Downloader`, som laddar ner det som saknas i en bakgrundstråd med förlopp och avbryt. Raderar modeller som den valda nivån inte använder (`delete_unused`). Kontrollerar först att disken har plats. |
+| `updates.py` | Sök efter uppdatering. Läser listan över Releases på GitHub, räknar bara versioner som heter `v1.2.3` och bygger själv länken som öppnas i webbläsaren. |
 | `recording.py` | Öppnar mikrofon och datorljud (WASAPI-loopback) med PyAudioWPatch, skriver WAV-spåren, hanterar paus och byte av ljudenhet. `PyAudioBackend` byts mot en påhittad i testerna. |
 | `devices.py` | Frågar Windows (MMDevice via comtypes) vilka ljudenheter som är standard, så att ett byte märks mitt i en inspelning. |
 | `transcribe.py` | Kör `whisper-cli.exe` på varje spår (Vulkan först, CPU som reserv), läser dess JSON, filtrerar, slår ihop i tidsordning och sparar `transkript.json`. Whispers egen JSON raderas direkt, så transkriptet bara finns på ett ställe. stdout från whisper (som innehåller texten) kastas. |
@@ -79,7 +81,7 @@ flowchart LR
 
 `transcribe.py` äger också läsning och skrivning av `transkript.json` (`read_transcript`, `write_transcript`), som `diarize.py` använder.
 
-Internet används bara av `downloads.py`, och bara när användaren trycker på Ladda ner i fönstret eller kör `models download`.
+Internet används bara av `downloads.py` (när användaren trycker på Ladda ner eller kör `models download`) och `updates.py` (när användaren trycker på Sök efter uppdatering).
 
 ## Datamappen
 

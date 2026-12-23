@@ -367,3 +367,15 @@ def test_unused_models_are_not_deleted_while_the_app_works():
     api._work["klar"] = True
     assert api.delete_unused_models()["oanvant_gb"] == 0
     assert not leftover.exists()
+
+
+def test_update_page_opens_only_after_a_newer_version_was_found(monkeypatch):
+    opened = []
+    monkeypatch.setattr(app.webbrowser, "open", opened.append)
+    monkeypatch.setattr(app.updates, "newer_version", lambda current: "9.0.0")
+    api = make_api()
+    api.open_update_page()
+    assert opened == []
+    assert api.check_update() == {"ny": "9.0.0"}
+    api.open_update_page()
+    assert opened == ["https://github.com/George3235/moteinspelaren/releases/tag/v9.0.0"]

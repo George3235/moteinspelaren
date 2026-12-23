@@ -168,3 +168,4 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-21 | Vald nivå (`niva`) och `guide_klar` sparas i `installningar.toml`. Kommandona använder samma nivå som fönstret | En enda plats för inställningar |
 | 2026-12-21 | Fönstret kontrollerar storleken på modellerna, inte hela kontrollsumman, när det visar vad som finns | SHA-256 på flera GB tar för lång tid varje gång. Summan kontrolleras alltid vid nedladdningen |
 | 2026-12-24 | Modeller från en nivå man bytt bort ligger kvar tills användaren trycker på "Radera modeller som inte används" i Inställningar. Appen frågar först och raderar bara filer som står i manifestet | George valde det. Inget försvinner av misstag, och modellerna går att ladda ner igen |
+| 2026-12-24 | Appens versioner på GitHub ska heta `v1.2.3`. Andra Releases (whisper-byggena) och förhandsversioner räknas inte | Samma repo har redan Releases med whisper.cpp, så "senaste release" kan peka på fel sak |

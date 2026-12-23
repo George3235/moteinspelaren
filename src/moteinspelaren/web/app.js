@@ -771,6 +771,8 @@ function bindSetup() {
   $("nav-settings").addEventListener("click", showSettings);
   $("models-notice-open").addEventListener("click", showSettings);
   $("unused-delete").addEventListener("click", deleteUnusedModels);
+  $("update-check").addEventListener("click", checkUpdate);
+  $("update-open").addEventListener("click", () => api().open_update_page());
   $("guide-again").addEventListener("click", () => showGuide(0));
   $("guide-back").addEventListener("click", () => showGuide(state.guideStep - 1));
   $("guide-next").addEventListener("click", () => {
@@ -868,6 +870,19 @@ function drawDownload(download) {
     else if (tier.finns) text.textContent = `Allt för nivån ${tier.namn} är nedladdat.`;
     else text.textContent = `Nivån ${tier.namn} behöver ${gigabytes(tier.kvar_gb)}. Avbryter du fortsätter nedladdningen där den slutade nästa gång.`;
   }
+}
+
+async function checkUpdate() {
+  if (state.checkingUpdate) return; // not disabled: that would drop keyboard focus
+  state.checkingUpdate = true;
+  $("update-open").hidden = true;
+  $("update-text").textContent = "Frågar GitHub …";
+  const result = await api().check_update();
+  state.checkingUpdate = false;
+  $("update-open").hidden = !result.ny;
+  if (result.fel) $("update-text").textContent = result.fel;
+  else if (result.ny) $("update-text").textContent = `Version ${result.ny} finns. Ladda ner installationsfilen från GitHub och kör den. Möten, listor och modeller finns kvar.`;
+  else $("update-text").textContent = "Du har den senaste versionen.";
 }
 
 async function deleteUnusedModels() {
