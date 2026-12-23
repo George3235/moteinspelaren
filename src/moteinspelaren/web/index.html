@@ -26,6 +26,7 @@
     <symbol id="i-people" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.25"/><path d="M2 13c.4-2.2 2-3.5 4-3.5s3.6 1.3 4 3.5"/><circle cx="11.25" cy="6" r="1.75"/><path d="M11 9.5c1.6 0 2.7 1 3 2.75"/></symbol>
     <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 3l2.5 2.5-7 7H3.5V10z"/></symbol>
     <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5.2-5 6-2.8-.8-5-3-5-6V4z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 16 16"><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/></symbol>
     <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5h-.5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v.5"/></symbol>
     <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></symbol>
   </svg>
@@ -45,6 +46,9 @@
       <button type="button" class="new-meeting" id="nav-gdpr">
         <svg class="icon"><use href="#i-shield"/></svg>GDPR
       </button>
+      <button type="button" class="new-meeting" id="nav-settings">
+        <svg class="icon"><use href="#i-settings"/></svg>Inställningar
+      </button>
       <h2 class="list-heading">Möten</h2>
       <ul class="meeting-list" id="meeting-list"></ul>
       <p class="sidebar-note">Allt stannar på den här datorn.</p>
@@ -56,6 +60,10 @@
         <div class="record-setup" id="record-setup">
           <h1 id="record-title">Nytt möte</h1>
           <p class="lead">Välj hur mötet hålls och tryck på Spela in. Texten, talarna och dokumenten tas fram när du stoppar.</p>
+          <aside class="notice" id="models-notice" hidden>
+            <p>Modellerna som skriver texten är inte nedladdade än. Du kan spela in ändå, men mötet bearbetas först när de finns.</p>
+            <button type="button" class="link" id="models-notice-open">Öppna Inställningar och ladda ner</button>
+          </aside>
           <aside class="gdpr-reminder" id="gdpr-reminder" aria-labelledby="gdpr-reminder-title" hidden>
             <h2 id="gdpr-reminder-title">Innan föreningen börjar spela in</h2>
             <div class="gdpr-checks" data-checklist></div>
@@ -256,6 +264,69 @@
           </div>
           <p class="error" id="association-error" role="alert" hidden></p>
         </form>
+      </section>
+
+      <!-- First start: four steps, then the normal window -->
+      <section class="view guide" id="view-guide" aria-labelledby="guide-title" hidden>
+        <p class="guide-count" id="guide-count"></p>
+        <h1 id="guide-title" tabindex="-1"></h1>
+
+        <div class="guide-step" data-title="Välkommen till Mötesinspelaren">
+          <p class="lead">Appen spelar in era möten och skriver mötesanteckningar, en sammanfattning och en lista över vem som ska göra vad.</p>
+          <ul class="guide-facts">
+            <li>Ljud och text stannar på den här datorn. Appen använder internet bara när du trycker på Ladda ner eller Sök efter uppdatering.</li>
+            <li>Ljudet raderas när dokumenten är klara. Anteckningar och transkript raderas efter 15 dagar. Sammanfattningen sparas.</li>
+            <li>Dokumenten är utkast som en dator har skrivit. Läs igenom dem innan ni justerar protokollet.</li>
+            <li>Det är föreningens styrelse som ansvarar för inspelningarna. Den som har gjort appen får aldrig del av dem.</li>
+          </ul>
+        </div>
+
+        <div class="guide-step" data-title="Välj nivå" hidden>
+          <p class="lead">Nivån avgör hur bra texten blir och hur mycket datorn får arbeta. Du kan byta senare i Inställningar.</p>
+          <p class="hint" data-computer></p>
+          <fieldset class="tiers" data-tiers="guide"><legend class="visually-hidden">Nivå</legend></fieldset>
+        </div>
+
+        <div class="guide-step" data-title="Ladda ner modellerna" hidden>
+          <p class="lead">Modellerna gör om talet till text och skriver dokumenten. De laddas ner en gång och fungerar sedan utan internet.</p>
+          <div data-download></div>
+          <p class="hint">Du kan gå vidare medan nedladdningen pågår, eller göra den senare i Inställningar.</p>
+        </div>
+
+        <div class="guide-step" data-title="Innan ni spelar in" hidden>
+          <p class="lead">Bocka för det som är gjort. Resten kan du göra senare. Färdiga texter att kopiera finns under GDPR.</p>
+          <div class="gdpr-checks" data-checklist></div>
+          <h2>Skydda datorn</h2>
+          <p class="guide-text">Appen krypterar inte mötena själv. Slå därför på Windows egen kryptering, så kan ingen läsa dem om datorn blir stulen. Sök efter ”enhetskryptering” eller ”BitLocker” i Startmenyn. Spara återställningsnyckeln på ett säkert ställe.</p>
+        </div>
+
+        <div class="form-actions guide-actions">
+          <button type="button" class="secondary" id="guide-back">Tillbaka</button>
+          <button type="button" class="primary" id="guide-next">Nästa</button>
+          <button type="button" class="link" id="guide-skip">Hoppa över guiden</button>
+        </div>
+      </section>
+
+      <section class="view" id="view-settings" aria-labelledby="settings-title" hidden>
+        <h1 id="settings-title">Inställningar</h1>
+        <section class="gdpr-part" aria-labelledby="settings-tier-title">
+          <h2 id="settings-tier-title">Nivå</h2>
+          <p class="hint" data-computer></p>
+          <fieldset class="tiers" data-tiers="settings"><legend class="visually-hidden">Nivå</legend></fieldset>
+        </section>
+        <section class="gdpr-part" aria-labelledby="settings-models-title">
+          <h2 id="settings-models-title">Modeller</h2>
+          <div data-download></div>
+          <div class="unused" id="unused" hidden>
+            <p class="guide-text" id="unused-text"></p>
+            <button type="button" class="secondary" id="unused-delete">Radera modeller som inte används</button>
+          </div>
+        </section>
+        <section class="gdpr-part" aria-labelledby="settings-about-title">
+          <h2 id="settings-about-title">Om appen</h2>
+          <p class="guide-text">Version <span id="settings-version"></span>. Möten, listor och modeller sparas i <span class="path" id="settings-folder"></span></p>
+          <button type="button" class="link" id="guide-again">Visa guiden igen</button>
+        </section>
       </section>
 
       <section class="view" id="view-gdpr" aria-labelledby="gdpr-title" hidden>

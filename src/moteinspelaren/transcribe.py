@@ -55,14 +55,14 @@ def whisper_exe(gpu: bool) -> Path:
     folder = downloads.installed_path(f"whisper-{'vulkan' if gpu else 'cpu'}").with_suffix("")
     exe = folder / "whisper-cli.exe"
     if not exe.exists():
-        raise TranscribeError("whisper.cpp saknas. Kör: moteinspelaren models download")
+        raise TranscribeError("whisper.cpp saknas. Öppna Inställningar och tryck på Ladda ner.")
     return exe
 
 
 def model_path(tier: Tier) -> Path:
     path = downloads.installed_path(MODEL_FOR_TIER[tier])
     if not path.exists():
-        raise TranscribeError(f"Modellen saknas. Kör: moteinspelaren models download --tier {tier}")
+        raise TranscribeError("Modellen saknas. Öppna Inställningar och tryck på Ladda ner.")
     return path
 
 

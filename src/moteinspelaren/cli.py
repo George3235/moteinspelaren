@@ -16,6 +16,7 @@ from moteinspelaren import (
     hardware,
     llm,
     meetings,
+    models,
     paths,
     pipeline,
     retention,
@@ -171,7 +172,7 @@ def models_command(action: str, tier_value: str | None) -> int:
         tier = Tier(tier_value)
     else:
         info = hardware.detect()
-        tier = suggest_tier(info.ram_bytes, info.max_vram_bytes)
+        tier = models.active_tier(info)
     items = downloads.files_for_tier(tier)
     root = paths.data_dir()
 
@@ -278,7 +279,7 @@ def transcribe_command(meeting_id: str | None, tier_value: str | None, cpu: bool
         print("Hittade ingen inspelning att transkribera.")
         return 1
     info = hardware.detect()
-    tier = Tier(tier_value) if tier_value else suggest_tier(info.ram_bytes, info.max_vram_bytes)
+    tier = Tier(tier_value) if tier_value else models.active_tier(info)
     print(f"Transkriberar {folder.name} med nivån {tier.label}.")
     started = time.monotonic()
     try:
@@ -365,7 +366,7 @@ def _setup(meeting_id, template_name, tier_value, cpu, having):
     if folder is None:
         raise transcribe.TranscribeError("Hittade ingen inspelning.")
     info = hardware.detect()
-    tier = Tier(tier_value) if tier_value else suggest_tier(info.ram_bytes, info.max_vram_bytes)
+    tier = Tier(tier_value) if tier_value else models.active_tier(info)
     return folder, templates.load(template_name), tier, bool(info.gpus) and not cpu
 
 

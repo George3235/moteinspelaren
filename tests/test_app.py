@@ -6,8 +6,9 @@ from datetime import datetime
 import pytest
 
 from moteinspelaren import app, meetings, paths, templates, transcribe
+from moteinspelaren.hardware import Hardware
 from moteinspelaren.recording import RecordingError
-from moteinspelaren.tiers import Tier
+from moteinspelaren.tiers import GIB
 
 
 class FakeRecorder:
@@ -55,7 +56,7 @@ class FakeProcess:
 
 def make_api(process=None, recorder=FakeRecorder):
     api = app.Api(recorder_factory=recorder, process=process or FakeProcess())
-    api._tier = Tier.LATT  # no hardware detection in tests
+    api._info = Hardware(8 * GIB, [])  # no hardware detection in tests
     return api
 
 
@@ -339,3 +340,30 @@ def test_failed_start_leaves_no_agenda_behind():
     api = make_api(recorder=broken)
     assert api.start_recording("fysiskt", None, None, ["Anna"], "1. Hemligt\n")["fel"]
     assert list(meetings.meetings_dir().iterdir()) == []
+
+
+def test_setup_suggests_a_tier_and_downloads_nothing_by_itself(monkeypatch):
+    api = make_api()
+    monkeypatch.setattr(api._downloader, "_fetch", lambda *args: pytest.fail("downloaded"))
+    setup = api.setup()
+    assert setup["guide_klar"] is False
+    assert [t["id"] for t in setup["nivaer"] if t["foreslagen"]] == ["latt"]
+    changed = api.choose_tier("mellan")
+    assert [t["id"] for t in changed["nivaer"] if t["vald"]] == ["mellan"]
+    assert "fel" in api.choose_tier("enorm")
+    api.finish_guide()
+    assert api.setup()["guide_klar"] is True
+
+
+def test_unused_models_are_not_deleted_while_the_app_works():
+    api = make_api()
+    leftover = paths.data_dir() / "modeller" / "kb-whisper-large.bin"
+    leftover.parent.mkdir(parents=True)
+    leftover.write_bytes(b"x")
+    assert api.setup()["oanvant_gb"] == 0.1
+    api._work["klar"] = False
+    assert "fel" in api.delete_unused_models()
+    assert leftover.exists()
+    api._work["klar"] = True
+    assert api.delete_unused_models()["oanvant_gb"] == 0
+    assert not leftover.exists()

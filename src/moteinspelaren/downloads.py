@@ -1,6 +1,6 @@
 """Download the files listed in manifest.toml and verify each one with SHA-256.
 
-Only runs when the user asks for it (the `models download` command). Interrupted
+Only runs when the user asks for it (Ladda ner in the window, or `models download`). Interrupted
 downloads continue where they stopped thanks to a `.part` file and HTTP Range.
 """
 
@@ -18,6 +18,10 @@ from moteinspelaren import paths
 from moteinspelaren.tiers import Tier
 
 CHUNK = 1024 * 1024
+INTERRUPTED = (
+    "Nedladdningen avbröts. Kontrollera internet och försök igen, "
+    "så fortsätter den där den slutade."
+)
 Progress = Callable[[int, int], None]  # (bytes done, bytes total)
 
 
@@ -69,6 +73,23 @@ def is_installed(item: ManifestFile, root: Path) -> bool:
     return unpacked and _verified(item, target)
 
 
+def is_present(item: ManifestFile, root: Path) -> bool:
+    """Like is_installed without reading gigabytes: download() already checked the SHA-256."""
+    target = root / item.path
+    unpacked = target.suffix != ".zip" or target.with_suffix("").is_dir()
+    return unpacked and target.exists() and target.stat().st_size == item.size
+
+
+def fetched_bytes(item: ManifestFile, root: Path) -> int:
+    """How much of an interrupted download is already on disk."""
+    part = part_path(root / item.path)
+    return min(part.stat().st_size, item.size) if part.exists() else 0
+
+
+def part_path(target: Path) -> Path:
+    return target.with_name(target.name + ".part")
+
+
 def download(item: ManifestFile, root: Path, progress: Progress | None = None) -> Path:
     """Download one file into root, verify it and unpack it if it is a zip."""
     if not item.published:
@@ -76,14 +97,14 @@ def download(item: ManifestFile, root: Path, progress: Progress | None = None) -
     target = root / item.path
     if not _verified(item, target):
         target.parent.mkdir(parents=True, exist_ok=True)
-        part = target.with_name(target.name + ".part")
+        part = part_path(target)
         # A run that stopped after the last byte leaves a full .part; resuming it gets HTTP 416.
         if not (part.exists() and part.stat().st_size >= item.size):
             _fetch(item.url, part, item.size, progress)
         if sha256_of(part) != item.sha256:
             part.unlink()
             raise DownloadError(
-                f"Kontrollsumman för {item.id} stämmer inte. Filen har raderats, kör igen."
+                f"Kontrollsumman för {item.id} stämmer inte. Filen har raderats. Försök igen."
             )
         part.replace(target)
 
@@ -124,6 +145,6 @@ def _fetch(url: str, part: Path, total: int, progress: Progress | None) -> None:
                     if progress:
                         progress(done, total)
     except OSError as error:
-        raise DownloadError(
-            f"Nedladdningen avbröts ({error}). Kör kommandot igen för att fortsätta."
-        ) from error
+        raise DownloadError(INTERRUPTED) from error
+    if done < total:  # the connection closed early; keep the part and continue later
+        raise DownloadError(INTERRUPTED)

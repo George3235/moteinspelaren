@@ -29,7 +29,9 @@ uv run moteinspelaren models download
 uv run moteinspelaren app
 ```
 
-Där väljer du Samtal eller Fysiskt möte och trycker på Spela in. När du stoppar skrivs texten, talarna och dokumenten fram av sig själv. Möten du redan spelat in finns till vänster.
+Första gången visas en guide i fyra steg: vad appen gör, val av nivå, nedladdning av modellerna och en checklista för GDPR. Allt i guiden går att ändra senare under **Inställningar** och **GDPR**. Nedladdningen går att avbryta och fortsätter då där den slutade. Byter du nivå ligger de gamla modellerna kvar tills du trycker på **Radera modeller som inte används** i Inställningar.
+
+I Nytt möte väljer du Samtal eller Fysiskt möte och trycker på Spela in. När du stoppar skrivs texten, talarna och dokumenten fram av sig själv. Möten du redan spelat in finns till vänster.
 
 Dokumenten är utkast som du ska granska. Tryck på **Redigera** i fliken Sammanfattning eller Anteckningar för att rätta texten (`#` blir rubrik, `-` blir punkt). Exporten tar med dina ändringar. Märkningen "AI-genererat utkast" går inte att ta bort. Skriver du om dokumenten senare frågar appen först, eftersom dina rättningar då försvinner. I fliken Transkript kan du radera repliker, till exempel en känslig punkt som kom med i inspelningen. Tryck på papperskorgen vid en replik, och håll ned Skift för att välja flera i rad. De raderas för alltid ur transkriptet och ur anteckningarnas transkript. Står något av det i punkterna rättar du det med Redigera.
 

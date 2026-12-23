@@ -77,7 +77,7 @@ def test_failure_keeps_audio_and_marks_the_step(meeting):
 
 
 def test_missing_model_gives_a_swedish_hint():
-    with pytest.raises(transcribe.TranscribeError, match="models download --tier mellan"):
+    with pytest.raises(transcribe.TranscribeError, match="Ladda ner"):
         transcribe.model_path(Tier.MELLAN)
 
 

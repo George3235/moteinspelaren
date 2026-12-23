@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from moteinspelaren import (
+    __version__,
     association,
     children,
     diarize,
@@ -23,6 +24,7 @@ from moteinspelaren import (
     hardware,
     llm,
     meetings,
+    models,
     paths,
     pipeline,
     retention,
@@ -31,7 +33,7 @@ from moteinspelaren import (
     transcribe,
 )
 from moteinspelaren.recording import TICK_S, Recorder, RecordingError
-from moteinspelaren.tiers import Tier, suggest_tier
+from moteinspelaren.tiers import GIB, Tier, suggest_tier
 
 log = logging.getLogger(__name__)
 
@@ -64,8 +66,8 @@ class Api:
         self._recorder: Recorder | None = None
         self._levels: dict[str, float] = {}
         self._work = {"mote": None, "text": "", "procent": None, "fel": None, "klar": True}
-        self._tier: Tier | None = None
-        self._gpu = False
+        self._info: hardware.Hardware | None = None
+        self._downloader = models.Downloader()
         self._window = None  # set by run(); private, so the page cannot reach it
         self._on_processed = lambda meeting_id, ok: None  # set by the tray icon
 
@@ -212,6 +214,70 @@ class Api:
         if folder is None:
             return {"fel": "Mötet finns inte längre."}
         meetings.write_meta(folder, _with_attendance(meetings.read_meta(folder), names))
+        return {}
+
+    # --- First start and Inställningar -----------------------------------------
+
+    def setup(self) -> dict:
+        """The computer, the tiers and what is left to download."""
+        active, _ = self._hardware()
+        info = self._info
+        gpu = max(info.gpus, key=lambda g: g.vram_bytes, default=None)
+        suggested = suggest_tier(info.ram_bytes, info.max_vram_bytes)
+        return {
+            "guide_klar": association.read_settings().get("guide_klar") is True,
+            "version": __version__,
+            "mapp": str(paths.data_dir()),
+            "dator": {
+                "ram_gb": round(info.ram_bytes / GIB),
+                "grafikkort": gpu.name if gpu else "",
+                "grafikminne_gb": round(gpu.vram_bytes / GIB) if gpu else 0,
+            },
+            "nivaer": [
+                {
+                    "id": tier.value,
+                    "namn": tier.label,
+                    "vald": tier == active,
+                    "foreslagen": tier == suggested,
+                    "kvar_gb": round(sum(f.size for f in models.missing(tier)) / GIB, 1),
+                    "finns": not models.missing(tier),
+                }
+                for tier in Tier
+            ],
+            "oanvant_gb": _disk_gb(models.unused_files(active)),
+            "nedladdning": self._downloader.state(),
+        }
+
+    def choose_tier(self, tier: str) -> dict:
+        if tier not in {t.value for t in Tier}:
+            return {"fel": "Okänd nivå."}
+        if self._downloader.state()["pagar"]:
+            return {"fel": "Avbryt nedladdningen innan du byter nivå."}
+        models.choose_tier(Tier(tier))
+        return self.setup()
+
+    def download_models(self) -> dict:
+        """Ladda ner: the only place in the window that fetches models."""
+        return self._downloader.start(self._hardware()[0])
+
+    def download_state(self) -> dict:
+        return self._downloader.state()
+
+    def cancel_download(self) -> dict:
+        return self._downloader.cancel()
+
+    def delete_unused_models(self) -> dict:
+        """The models of tiers that are not chosen. They can be downloaded again."""
+        if self.is_busy():
+            return {"fel": "Vänta tills inspelningen, bearbetningen eller nedladdningen är klar."}
+        try:
+            models.delete_unused(self._hardware()[0])
+        except OSError:
+            return {"fel": "Allt gick inte att radera. Starta om appen och försök igen."}
+        return self.setup()
+
+    def finish_guide(self) -> dict:
+        association.update_settings({"guide_klar": True})
         return {}
 
     # --- GDPR ------------------------------------------------------------------
@@ -378,9 +444,10 @@ class Api:
             return dict(self._work)
 
     def is_busy(self) -> bool:
-        """Recording or processing: closing the window should then only hide it."""
+        """Recording, processing or downloading: closing the window should then only hide it."""
         with self._lock:
-            return self._recorder is not None or not self._work["klar"]
+            working = self._recorder is not None or not self._work["klar"]
+        return working or self._downloader.state()["pagar"]
 
     # --- Internals -----------------------------------------------------------
 
@@ -402,11 +469,9 @@ class Api:
             time.sleep(TICK_S)
 
     def _hardware(self) -> tuple[Tier, bool]:
-        if self._tier is None:
-            info = hardware.detect()
-            self._tier = suggest_tier(info.ram_bytes, info.max_vram_bytes)
-            self._gpu = bool(info.gpus)
-        return self._tier, self._gpu
+        if self._info is None:
+            self._info = hardware.detect()
+        return models.active_tier(self._info), bool(self._info.gpus)
 
     def _run_process(self, folder: Path) -> None:
         tier, gpu = self._hardware()
@@ -531,6 +596,12 @@ def _meeting_folders() -> list[Path]:
         (f for f in meetings.meetings_dir().iterdir() if (f / "meta.json").exists()),
         reverse=True,
     )
+
+
+def _disk_gb(files: list[Path]) -> float:
+    """At least 0.1 when there is anything, so a small leftover does not read as 0,0 GB."""
+    size = sum(f.stat().st_size for f in files)
+    return max(round(size / GIB, 1), 0.1) if size else 0
 
 
 def _summary_item(folder: Path) -> dict:

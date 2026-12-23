@@ -122,6 +122,17 @@ def test_full_size_corrupt_part_is_deleted(tmp_path):
     part = tmp_path / "modeller" / "test.bin.part"
     part.parent.mkdir()
     part.write_bytes(b"trasig")
-    with pytest.raises(downloads.DownloadError, match="kör igen"):
+    with pytest.raises(downloads.DownloadError, match="Försök igen"):
         downloads.download(item, tmp_path)
     assert not part.exists()
+
+
+def test_connection_closed_early_keeps_the_part(tmp_path):
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"halva")
+    item = make_item(source, "0" * 64)
+    item = downloads.ManifestFile(**{**item.__dict__, "size": 100})
+    with pytest.raises(downloads.DownloadError, match="avbröts"):
+        downloads.download(item, tmp_path / "data")
+    assert downloads.fetched_bytes(item, tmp_path / "data") == 5
+    assert not downloads.is_present(item, tmp_path / "data")

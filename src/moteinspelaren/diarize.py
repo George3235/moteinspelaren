@@ -58,7 +58,9 @@ def find_turns(wav: Path, num_speakers: int | None, progress) -> list[Turn]:
 
     models = [downloads.installed_path(i) for i in ("pyannote-segmentation", "campplus")]
     if not all(m.exists() for m in models):
-        raise DiarizeError("Modellerna för talare saknas. Kör: moteinspelaren models download")
+        raise DiarizeError(
+            "Modellerna för talare saknas. Öppna Inställningar och tryck på Ladda ner."
+        )
     threads = min(os.cpu_count() or 4, 8)
     config = sherpa_onnx.OfflineSpeakerDiarizationConfig(
         segmentation=sherpa_onnx.OfflineSpeakerSegmentationModelConfig(

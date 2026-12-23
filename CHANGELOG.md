@@ -1,5 +1,14 @@
 # Ändringslogg
 
+## [Opublicerad] – fas 7: Installation och första start
+
+- Guide vid första start: vad appen gör och vem som ansvarar, val av nivå, nedladdning, checklistan för GDPR och råd om kryptering av datorn. Den går att hoppa över och visa igen.
+- Vyn Inställningar: byt nivå, ladda ner modellerna, se version och var allt sparas.
+- Knappen Radera modeller som inte används i Inställningar tar bort modeller från andra nivåer, efter en fråga.
+- Nedladdningen visar hur långt den har kommit, går att avbryta och fortsätter där den slutade. Appen säger till i förväg om disken är för full.
+- Nytt möte visar en påminnelse så länge modellerna saknas. Det går att spela in ändå.
+- Felmeddelandena hänvisar till Inställningar i stället för till kommandon.
+
 ## [Opublicerad] – fas 6: Fönstret (första utkast)
 
 - Kommandot `app` öppnar ett fönster (pywebview med WebView2, ingen webbserver).

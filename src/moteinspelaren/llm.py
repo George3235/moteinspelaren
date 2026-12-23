@@ -35,7 +35,7 @@ def server_exe(gpu: bool) -> Path:
     folder = downloads.installed_path(f"llama-{'vulkan' if gpu else 'cpu'}").with_suffix("")
     exe = folder / "llama-server.exe"
     if not exe.exists():
-        raise LlmError("llama.cpp saknas. Kör: moteinspelaren models download")
+        raise LlmError("llama.cpp saknas. Öppna Inställningar och tryck på Ladda ner.")
     return exe
 
 

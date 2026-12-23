@@ -68,4 +68,8 @@ Svenska begrepp i appen och planen, och vad de heter i koden.
 | Checklista | `gdpr.checklist()`, `gdpr_beslut`, `gdpr_informerade` | Styrelsen har beslutat, medlemmarna är informerade |
 | Kontakt | `kontakt` i `installningar.toml` | Vem man frågar om inspelningen |
 | Radera möte | `retention.delete_meeting()`, `Api.delete_meeting()` | Ta bort allt om ett möte direkt |
+| Guiden | `guide_klar` i `installningar.toml`, `Api.finish_guide()` | De fyra stegen vid första start |
+| Vald nivå | `niva`, `models.active_tier()` | Nivån användaren valt, annars den föreslagna |
+| Modeller som inte används | `models.unused_files()`, `Api.delete_unused_models()` | Filer på disken från andra nivåer än den valda |
+| Nedladdning | `models.Downloader` | Hämtar den valda nivåns modeller i bakgrunden |
 | Jobbobjekt | `children.end_with_this_process()` | Gör att barnprogrammen avslutas med appen |

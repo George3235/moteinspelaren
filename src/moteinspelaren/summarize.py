@@ -88,9 +88,7 @@ class SummarizeError(Exception):
 def model_path(tier: Tier) -> Path:
     path = downloads.installed_path(MODEL_FOR_TIER[tier])
     if not path.exists():
-        raise SummarizeError(
-            f"Språkmodellen saknas. Kör: moteinspelaren models download --tier {tier}"
-        )
+        raise SummarizeError("Språkmodellen saknas. Öppna Inställningar och tryck på Ladda ner.")
     return path
 
 

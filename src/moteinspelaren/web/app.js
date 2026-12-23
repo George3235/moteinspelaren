@@ -35,12 +35,15 @@ async function start() {
   bindTemplates();
   bindAssociation();
   bindGdpr();
+  bindSetup();
   state.association = await api().association();
   drawRecordAttendance();
   await loadGdpr();
   await refreshList();
+  await loadSetup();
   const current = await api().recording_state();
   if (current.aktiv) showRecording(current);
+  else if (!state.setup.guide_klar) showGuide(0);
   else showRecordView();
   if (!current.bearbetning.klar) followProcessing(current.bearbetning.mote);
 }
@@ -94,6 +97,7 @@ function markCurrent() {
     ["nav-templates", state.view === "templates"],
     ["nav-association", state.view === "association"],
     ["nav-gdpr", state.view === "gdpr"],
+    ["nav-settings", state.view === "settings"],
   ];
   for (const [button, current] of nav) {
     $(button).toggleAttribute("aria-current", current);
@@ -752,6 +756,186 @@ async function deleteMeeting() {
   await refreshList();
   showRecordView();
   flash("Mötet är raderat.");
+}
+
+// --- First start and Inställningar -----------------------------------------------------
+// The guide and Inställningar show the same tier choice and the same download box.
+
+const TIER_TEXT = {
+  latt: "Fungerar på alla datorer, även med 8\u00a0GB minne. Språket blir enklare, och ett långt möte kan ta flera timmar att bearbeta.",
+  mellan: "Bättre svenska och färre missade beslut. Behöver 16\u00a0GB minne eller ett grafikkort med 6\u00a0GB.",
+  stark: "Bäst på att höra vad som sägs. Behöver ett grafikkort med minst 10\u00a0GB.",
+};
+
+function bindSetup() {
+  $("nav-settings").addEventListener("click", showSettings);
+  $("models-notice-open").addEventListener("click", showSettings);
+  $("unused-delete").addEventListener("click", deleteUnusedModels);
+  $("guide-again").addEventListener("click", () => showGuide(0));
+  $("guide-back").addEventListener("click", () => showGuide(state.guideStep - 1));
+  $("guide-next").addEventListener("click", () => {
+    const last = document.querySelectorAll(".guide-step").length - 1;
+    if (state.guideStep === last) finishGuide();
+    else showGuide(state.guideStep + 1);
+  });
+  $("guide-skip").addEventListener("click", finishGuide);
+}
+
+async function loadSetup() {
+  drawSetup(await api().setup());
+}
+
+function drawSetup(setup) {
+  state.setup = setup;
+  const { ram_gb, grafikkort, grafikminne_gb } = setup.dator;
+  const card = grafikkort ? `grafikkortet ${grafikkort} (${grafikminne_gb}\u00a0GB)` : "inget eget grafikkort";
+  for (const text of document.querySelectorAll("[data-computer]")) {
+    text.textContent = `Din dator har ${ram_gb}\u00a0GB minne och ${card}.`;
+  }
+  for (const box of document.querySelectorAll("[data-tiers]")) drawTiers(box, setup);
+  $("settings-version").textContent = setup.version;
+  $("settings-folder").textContent = setup.mapp;
+  $("models-notice").hidden = chosenTier().finns;
+  $("unused").hidden = !setup.oanvant_gb || setup.nedladdning.pagar;
+  $("unused-text").textContent = `Modeller från andra nivåer tar ${gigabytes(setup.oanvant_gb)} på disken.`;
+  drawDownload(setup.nedladdning);
+  if (setup.nedladdning.pagar) followDownload();
+}
+
+function chosenTier() {
+  return state.setup.nivaer.find((tier) => tier.vald);
+}
+
+function drawTiers(box, setup) {
+  const legend = box.querySelector("legend");
+  box.replaceChildren(legend, ...setup.nivaer.map((tier) => {
+    const label = el("label");
+    const radio = el("input");
+    radio.type = "radio";
+    radio.name = `tier-${box.dataset.tiers}`;
+    radio.value = tier.id;
+    radio.checked = tier.vald;
+    radio.disabled = setup.nedladdning.pagar;
+    radio.addEventListener("change", async () => {
+      const result = await api().choose_tier(tier.id);
+      if (result.fel) {
+        flash(result.fel);
+        return loadSetup();
+      }
+      drawSetup(result);
+      box.querySelector(":checked").focus(); // drawn again, so arrow keys keep working
+    });
+    const name = el("span", "tier-name", tier.namn);
+    if (tier.foreslagen) name.append(el("span", "tier-fit", "Passar din dator"));
+    label.append(radio, name, el("span", "tier-size", tier.finns ? "Nedladdad" : gigabytes(tier.kvar_gb)));
+    label.append(el("span", "tier-text", TIER_TEXT[tier.id]));
+    return label;
+  }));
+}
+
+function gigabytes(value) {
+  return `${value.toLocaleString("sv-SE", { minimumFractionDigits: 1 })}\u00a0GB`;
+}
+
+function drawDownload(download) {
+  const tier = chosenTier();
+  for (const place of document.querySelectorAll("[data-download]")) {
+    let box = place.firstElementChild;
+    if (!box) {
+      // Built once and then updated, so the button keeps focus while the bar moves.
+      box = el("div", "download");
+      const bar = el("progress");
+      bar.max = 100;
+      bar.setAttribute("aria-label", "Nedladdning");
+      const error = el("p", "error");
+      error.setAttribute("role", "alert");
+      const button = el("button");
+      button.type = "button";
+      button.addEventListener("click", toggleDownload);
+      box.append(el("p"), bar, error, button);
+      place.append(box);
+    }
+    const [text, bar, error, button] = box.children;
+    bar.hidden = !download.pagar;
+    bar.value = download.procent;
+    error.hidden = !download.fel;
+    if (error.textContent !== (download.fel || "")) error.textContent = download.fel || "";
+    button.hidden = tier.finns && !download.pagar;
+    button.className = download.pagar ? "secondary" : "primary";
+    button.textContent = download.pagar ? "Avbryt" : "Ladda ner";
+    if (download.pagar && download.procent === 100) text.textContent = "Kontrollerar filerna …";
+    else if (download.pagar) text.textContent = `Laddar ner: ${gigabytes(download.klart_gb)} av ${gigabytes(download.totalt_gb)}`;
+    else if (tier.finns) text.textContent = `Allt för nivån ${tier.namn} är nedladdat.`;
+    else text.textContent = `Nivån ${tier.namn} behöver ${gigabytes(tier.kvar_gb)}. Avbryter du fortsätter nedladdningen där den slutade nästa gång.`;
+  }
+}
+
+async function deleteUnusedModels() {
+  const tier = chosenTier();
+  const sure = await confirmAction(
+    "Radera modeller som inte används?",
+    `Det frigör ${gigabytes(state.setup.oanvant_gb)}. Modellerna för nivån ${tier.namn} och alla möten finns kvar. Byter du nivå senare behöver modellerna laddas ner igen.`,
+    "Radera modellerna",
+  );
+  if (!sure) return;
+  const result = await api().delete_unused_models();
+  if (result.fel) {
+    flash(result.fel);
+    return loadSetup();
+  }
+  drawSetup(result);
+  $("nav-settings").focus(); // the button is gone, so focus needs a new home
+  flash("Modellerna är raderade.");
+}
+
+async function toggleDownload() {
+  if (state.setup.nedladdning.pagar) {
+    await api().cancel_download();
+    return;
+  }
+  await api().download_models();
+  await loadSetup();
+}
+
+function followDownload() {
+  if (state.timers.download) return;
+  state.timers.download = setInterval(async () => {
+    const download = await api().download_state();
+    state.setup.nedladdning = download;
+    if (download.pagar) return drawDownload(download);
+    clearInterval(state.timers.download);
+    state.timers.download = 0;
+    await loadSetup();
+    if (chosenTier().finns) flash("Modellerna är nedladdade.");
+  }, 500);
+}
+
+async function showSettings() {
+  state.view = "settings";
+  showView("settings");
+  markCurrent();
+  await loadSetup();
+}
+
+function showGuide(index) {
+  const steps = [...document.querySelectorAll(".guide-step")];
+  state.view = "guide";
+  state.guideStep = index;
+  steps.forEach((step, i) => { step.hidden = i !== index; });
+  $("guide-count").textContent = `Steg ${index + 1} av ${steps.length}`;
+  $("guide-title").textContent = steps[index].dataset.title;
+  $("guide-back").hidden = index === 0;
+  $("guide-next").textContent = index === steps.length - 1 ? "Klar" : "Nästa";
+  $("guide-skip").hidden = index === steps.length - 1;
+  showView("guide");
+  markCurrent();
+  $("guide-title").focus(); // a screen reader reads the new step
+}
+
+async function finishGuide() {
+  await api().finish_guide();
+  await loadSetup();
+  showRecordView();
 }
 
 // --- Rendering the Markdown documents -----------------------------------------------
