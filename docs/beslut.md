@@ -185,3 +185,4 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-24 | Installationen föreslår en genväg på skrivbordet, som går att bocka av | De flesta letar där först |
 | 2026-12-24 | Kommandona i den installerade appen skriver ingen text i terminalen | Med en konsol skulle ett svart fönster synas vid varje start |
 | 2026-12-24 | pywebviews egna fel skrivs inte i loggen | De innehåller sökvägar med användarens namn |
+| 2026-12-24 | Ctrl+Alt+M går inte att ändra (avviker från PLAN.md) | George valde det. Byggs om någon får en krock med ett annat program |
