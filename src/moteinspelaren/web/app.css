@@ -91,6 +91,9 @@ p { margin: 0; }
   font: 600 14px/1.3 var(--font-display);
   color: var(--charcoal);
   padding: 4px 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .main {

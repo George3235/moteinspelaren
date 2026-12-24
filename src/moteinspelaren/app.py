@@ -733,5 +733,10 @@ def _open_window() -> None:
     from moteinspelaren import tray  # Windows only, like the window itself
 
     webview.start(
-        tray.attach, (api,), private_mode=True, storage_path=str(storage), http_server=False
+        tray.attach,
+        (api,),
+        private_mode=True,
+        storage_path=str(storage),
+        http_server=False,
+        icon=str(WEB / "logo.ico"),
     )

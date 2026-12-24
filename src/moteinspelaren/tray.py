@@ -14,6 +14,7 @@ import logging
 import threading
 from ctypes import wintypes
 from datetime import datetime
+from pathlib import Path
 
 from moteinspelaren import retention
 
@@ -21,8 +22,7 @@ log = logging.getLogger(__name__)
 
 HOTKEY_TEXT = "Ctrl+Alt+M"
 MONTHS = "jan feb mar apr maj jun jul aug sep okt nov dec".split()
-VIOLET = (86, 69, 212)
-RED = (204, 51, 51)
+WEB = Path(__file__).parent / "web"
 HOUSEKEEPING_EVERY_S = 3600
 
 
@@ -81,7 +81,7 @@ class Tray:
         clr.AddReference("System.Drawing")
         from System.Windows.Forms import ContextMenuStrip, NotifyIcon, Timer
 
-        self.idle_icon, self.recording_icon = _dot(*VIOLET), _dot(*RED)
+        self.idle_icon, self.recording_icon = _icon("logo.ico"), _icon("logo-recording.ico")
         self.icon = NotifyIcon()
         self.icon.Icon = self.idle_icon
         self.icon.Text = "Mötesinspelaren"
@@ -224,14 +224,9 @@ class Tray:
                 self._later(lambda: self._page("hotkey"))
 
 
-def _dot(red: int, green: int, blue: int):
-    """A filled circle with a white centre, drawn at start so no icon file is needed."""
-    from System.Drawing import Bitmap, Color, Graphics, Icon, SolidBrush
-    from System.Drawing.Drawing2D import SmoothingMode
+def _icon(name: str):
+    """The picture in the size Windows uses beside the clock, which depends on the scaling."""
+    from System.Drawing import Icon
+    from System.Windows.Forms import SystemInformation
 
-    bitmap = Bitmap(32, 32)
-    graphics = Graphics.FromImage(bitmap)
-    graphics.SmoothingMode = SmoothingMode.AntiAlias
-    graphics.FillEllipse(SolidBrush(Color.FromArgb(red, green, blue)), 2, 2, 28, 28)
-    graphics.FillEllipse(SolidBrush(Color.White), 11, 11, 10, 10)
-    return Icon.FromHandle(bitmap.GetHicon())
+    return Icon(str(WEB / name), SystemInformation.SmallIconSize)

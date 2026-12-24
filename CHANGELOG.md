@@ -14,6 +14,7 @@
 - Kraschar grafikkortet under dokumentskrivningen fortsätter arbetet på processorn.
 - Orsaken till att bearbetningen stannade står kvar i mötet, tillsammans med Försök igen.
 - Tydliga meddelanden när WebView2 saknas, när appen inte kan starta och när ett möte är skadat på disken.
+- Logga och ikon (Ljud-M) i fönstret, sidomenyn och aktivitetsfältet.
 - Felmeddelandena hänvisar till Inställningar i stället för till kommandon.
 
 ## [Opublicerad] – fas 6: Fönstret (första utkast)

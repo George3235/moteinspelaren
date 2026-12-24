@@ -173,3 +173,5 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-24 | Inspelningar som avbröts av en krasch görs klara när appen startar, så att de går att bearbeta | De fastnade annars på "spelas in just nu" för alltid |
 | 2026-12-24 | Slutar språkmodellen svara på grafikkortet körs resten på processorn | Försök igen hade misslyckats på samma sätt igen |
 | 2026-12-24 | Är mikrofonen helt tyst i 15 sekunder säger appen till. Inspelningen fortsätter | En avstängd mikrofon märks annars först efter mötet |
+| 2026-12-24 | Loggan är Ljud-M: fem ljudstaplar som bildar ett M. Ikonen i aktivitetsfältet är samma logga, röd under inspelning | George valde den bland tre förslag |
+| 2026-12-24 | Ikonfilerna ritas av `scripts/make_icons.py` med Windows egen System.Drawing och sparas i `web/` | Inget nytt beroende. Skriptet körs bara när loggan ändras |
