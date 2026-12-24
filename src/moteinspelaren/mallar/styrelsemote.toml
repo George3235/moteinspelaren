@@ -1,0 +1,49 @@
+# Standardmallen Styrelsemöte. Den kan inte ändras i appen, men den kan kopieras
+# till %LOCALAPPDATA%\Moteinspelaren\mallar\ och ändras där (eget filnamn).
+#
+# Fält som fylls i: {organisation} {datum} {deltagare} {franvarande} {langd}
+# {punkter} {transkript} {i_korthet} {beslut} {att_gora} {oppna_fragor} {nasta_mote}
+# "instruktioner" är extra regler till språkmodellen för just det dokumentet.
+
+namn = "Styrelsemöte"
+
+[anteckningar]
+instruktioner = """Följ en svensk föreningsprotokollsmall. När de här delarna av mötet \
+förekommer i transkriptet heter de Mötets öppnande, Val av mötesordförande, Val av sekreterare, \
+Val av justerare, Mötets behöriga utlysande, Godkännande av dagordningen, Övriga frågor, \
+Nästa möte och Mötets avslutande. Nämn vem som föreslog varje beslut och ta med \
+ekonomiska belopp."""
+text = """# Styrelsemöte – {organisation} – {datum}
+Deltagare: {deltagare} · Frånvarande: {franvarande} · Längd: {langd}
+> AI-genererat utkast – granska innan justering.
+
+{punkter}
+
+Mötesordförande ____________  Sekreterare ____________  Justerare ____________
+
+---
+## Transkript
+{transkript}
+"""
+
+[sammanfattning]
+instruktioner = "Skriv kort och enkelt, så att alla kan läsa sammanfattningen på två minuter."
+text = """# Sammanfattning – styrelsemöte {datum}
+> AI-genererat utkast – granska innan justering.
+
+I korthet: {i_korthet}
+
+## Beslut
+{beslut}
+
+## Att göra
+| Vem | Vad | Senast |
+| --- | --- | --- |
+{att_gora}
+
+## Öppna frågor
+{oppna_fragor}
+
+## Nästa möte
+{nasta_mote}
+"""

@@ -1,6 +1,6 @@
 """Download the files listed in manifest.toml and verify each one with SHA-256.
 
-Only runs when the user asks for it (the `models download` command). Interrupted
+Only runs when the user asks for it (Ladda ner in the window, or `models download`). Interrupted
 downloads continue where they stopped thanks to a `.part` file and HTTP Range.
 """
 
@@ -14,9 +14,16 @@ from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
+from moteinspelaren import paths
 from moteinspelaren.tiers import Tier
 
 CHUNK = 1024 * 1024
+# For steps that fail when the computer is too small or something blocks the programs.
+TRY_THIS = "Stäng andra program och försök igen, eller välj en lägre nivå i Inställningar."
+INTERRUPTED = (
+    "Nedladdningen avbröts. Kontrollera internet och försök igen, "
+    "så fortsätter den där den slutade."
+)
 Progress = Callable[[int, int], None]  # (bytes done, bytes total)
 
 
@@ -44,6 +51,12 @@ def load_manifest() -> list[ManifestFile]:
     return [ManifestFile(**entry) for entry in tomllib.loads(text)["file"]]
 
 
+def installed_path(file_id: str) -> Path:
+    """Where a manifest file lives once downloaded (it may not be there yet)."""
+    item = next(f for f in load_manifest() if f.id == file_id)
+    return paths.data_dir() / item.path
+
+
 def files_for_tier(tier: Tier) -> list[ManifestFile]:
     return [f for f in load_manifest() if tier.value in f.tiers]
 
@@ -62,6 +75,23 @@ def is_installed(item: ManifestFile, root: Path) -> bool:
     return unpacked and _verified(item, target)
 
 
+def is_present(item: ManifestFile, root: Path) -> bool:
+    """Like is_installed without reading gigabytes: download() already checked the SHA-256."""
+    target = root / item.path
+    unpacked = target.suffix != ".zip" or target.with_suffix("").is_dir()
+    return unpacked and target.exists() and target.stat().st_size == item.size
+
+
+def fetched_bytes(item: ManifestFile, root: Path) -> int:
+    """How much of an interrupted download is already on disk."""
+    part = part_path(root / item.path)
+    return min(part.stat().st_size, item.size) if part.exists() else 0
+
+
+def part_path(target: Path) -> Path:
+    return target.with_name(target.name + ".part")
+
+
 def download(item: ManifestFile, root: Path, progress: Progress | None = None) -> Path:
     """Download one file into root, verify it and unpack it if it is a zip."""
     if not item.published:
@@ -69,14 +99,14 @@ def download(item: ManifestFile, root: Path, progress: Progress | None = None) -
     target = root / item.path
     if not _verified(item, target):
         target.parent.mkdir(parents=True, exist_ok=True)
-        part = target.with_name(target.name + ".part")
+        part = part_path(target)
         # A run that stopped after the last byte leaves a full .part; resuming it gets HTTP 416.
         if not (part.exists() and part.stat().st_size >= item.size):
             _fetch(item.url, part, item.size, progress)
         if sha256_of(part) != item.sha256:
             part.unlink()
             raise DownloadError(
-                f"Kontrollsumman för {item.id} stämmer inte. Filen har raderats, kör igen."
+                f"Kontrollsumman för {item.id} stämmer inte. Filen har raderats. Försök igen."
             )
         part.replace(target)
 
@@ -117,6 +147,7 @@ def _fetch(url: str, part: Path, total: int, progress: Progress | None) -> None:
                     if progress:
                         progress(done, total)
     except OSError as error:
-        raise DownloadError(
-            f"Nedladdningen avbröts ({error}). Kör kommandot igen för att fortsätta."
-        ) from error
+        full = paths.is_disk_full(error)
+        raise DownloadError(paths.DISK_FULL if full else INTERRUPTED) from error
+    if done < total:  # the connection closed early; keep the part and continue later
+        raise DownloadError(INTERRUPTED)

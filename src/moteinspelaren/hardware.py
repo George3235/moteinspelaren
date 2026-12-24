@@ -1,6 +1,7 @@
 """Measure RAM and graphics memory on Windows, using only the standard library."""
 
 import ctypes
+import threading
 import winreg
 from dataclasses import dataclass
 
@@ -8,6 +9,9 @@ from dataclasses import dataclass
 DISPLAY_ADAPTERS_KEY = (
     r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
 )
+
+# Set when a job had to go on without the graphics card, so the window can say why it is slow.
+gpu_failed = threading.Event()
 
 
 @dataclass(frozen=True)

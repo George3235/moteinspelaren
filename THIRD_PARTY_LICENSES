@@ -1,9 +1,11 @@
 Third-party software and models used by Mötesinspelaren
 =======================================================
 
-None of these are bundled in this repository. The app downloads them when the
-user asks for it, from the sources below, and checks each file with SHA-256
-(see src/moteinspelaren/manifest.toml).
+None of these are bundled in this repository. The app downloads the programs and
+models when the user asks for it, from the sources below, and checks each file with
+SHA-256 (see src/moteinspelaren/manifest.toml). The installer contains Python and the
+Python packages; their license texts are in the folder _internal\licenser
+(proxy-tools, MIT, and sherpa-onnx-core, Apache-2.0, ship without a text of their own).
 
 Programs
 --------
@@ -18,6 +20,59 @@ KB-Whisper small and large (ggml), KBLab, National Library of Sweden
   License: Apache-2.0. Source: https://huggingface.co/KBLab
 Silero VAD v6.2.0 (ggml conversion for whisper.cpp)
   License: MIT. Source: https://huggingface.co/ggml-org/whisper-vad
+pyannote segmentation 3.0 (CNRS), ONNX conversion by sherpa-onnx
+  License: MIT. Source: https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0
+  (original: https://huggingface.co/pyannote/segmentation-3.0)
+3D-Speaker CAM++ speaker embedding, VoxCeleb (Alibaba DAMO Academy)
+  License: Apache-2.0. Source: https://github.com/modelscope/3D-Speaker
+  (ONNX file from https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models)
+Qwen3.5-4B (Alibaba Qwen team), GGUF Q4_K_M by Unsloth
+  License: Apache-2.0. Source: https://huggingface.co/Qwen/Qwen3.5-4B
+  (file: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF)
+Ministral-3-8B-Instruct-2512 (Mistral AI), GGUF Q4_K_M
+  License: Apache-2.0. Source: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF
+
+Python packages
+---------------
+numpy
+  License: BSD-3-Clause. Source: https://numpy.org
+  The Windows wheel bundles OpenBLAS (BSD-3-Clause) and libgfortran/libquadmath
+  (GPL-3.0 with the GCC Runtime Library Exception, which permits use in programs
+  under any license).
+comtypes
+  License: MIT. Source: https://github.com/enthought/comtypes
+PyAudioWPatch (bundles PortAudio, MIT)
+  License: Apache-2.0. Source: https://github.com/s0d3s/PyAudioWPatch
+sherpa-onnx 2.0.4 and sherpa-onnx-core (bundles ONNX Runtime, MIT)
+  License: Apache-2.0. Source: https://github.com/k2-fsa/sherpa-onnx
+python-docx 1.2.0 (Word export)
+  License: MIT. Source: https://github.com/python-openxml/python-docx
+  Installed with it: lxml 6.2.1 (BSD-3-Clause; bundles libxml2 and libxslt, MIT)
+pywebview 6.2.1 (the window; uses Microsoft Edge WebView2)
+  License: BSD-3-Clause. Source: https://github.com/r0x0r/pywebview
+  Installed with it:
+  pythonnet 3.2.1 (MIT), clr-loader 0.3.1 (MIT), cffi 2.1.1 (MIT-0),
+  pycparser 3.12 (BSD-3-Clause), proxy-tools 0.1.0 (MIT), bottle 0.13.5 (MIT,
+  pywebview's built-in web server, which the app turns off),
+  typing-extensions 4.16.0 (PSF-2.0, a permissive license)
+
+Also in the installer
+---------------------
+Python 3.12 (bundles OpenSSL 3, Apache-2.0)
+  License: PSF-2.0 (permissive). Source: https://www.python.org
+Microsoft WebView2 SDK (the .dll files that come with pywebview)
+  License: BSD-3-Clause. Source: https://www.nuget.org/packages/Microsoft.Web.WebView2
+PyInstaller (its small start program is part of Moteinspelaren.exe)
+  License: GPL-2.0 with an exception that allows programs under any license.
+  Source: https://pyinstaller.org
+Inno Setup 6 (the setup and uninstall programs)
+  License: Inno Setup License (free, also for commercial use). Source: https://jrsoftware.org
+Microsoft Visual C++ Runtime (msvcp140, vcruntime140, vcruntime140_1, vcomp140)
+  License: Microsoft's own terms, which allow the files to be shipped with a program.
+  Not an open license: an exception, because whisper.cpp and llama.cpp need the files
+  and a new computer can lack them.
+Microsoft Edge WebView2 setup (used only if WebView2 is missing and the user agrees)
+  License: Microsoft's own terms, which allow it to be shipped with a program.
 
 Development tools (not shipped)
 -------------------------------
