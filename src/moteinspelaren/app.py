@@ -24,6 +24,7 @@ from moteinspelaren import (
     export,
     gdpr,
     hardware,
+    instance,
     llm,
     meetings,
     models,
@@ -49,6 +50,7 @@ log = logging.getLogger(__name__)
 
 WEB = Path(__file__).parent / "web"
 PAGE = WEB / "index.html"
+TITLE = "Mötesinspelaren"
 USER_ERRORS = (
     transcribe.TranscribeError,
     diarize.DiarizeError,
@@ -691,6 +693,9 @@ def _read(path: Path) -> str:
 
 def run() -> None:
     """Open the window. Blocks until it is closed."""
+    if not instance.is_first():
+        instance.show_running(TITLE)
+        return
     try:
         _open_window()
     except Exception as error:
@@ -700,7 +705,7 @@ def run() -> None:
 
 
 def _message_box(text: str) -> None:
-    ctypes.windll.user32.MessageBoxW(None, text, "Mötesinspelaren", 0x10)  # MB_ICONERROR
+    ctypes.windll.user32.MessageBoxW(None, text, TITLE, 0x10)  # MB_ICONERROR
 
 
 def _open_window() -> None:
@@ -717,7 +722,7 @@ def _open_window() -> None:
     children.end_with_this_process()  # llama-server and whisper end with the app
     api = Api()
     api._window = webview.create_window(
-        "Mötesinspelaren",
+        TITLE,
         # A file:// address: pywebview starts its own web server for a plain path,
         # even with http_server=False.
         url=PAGE.as_uri(),

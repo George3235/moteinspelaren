@@ -15,6 +15,10 @@
 - Orsaken till att bearbetningen stannade står kvar i mötet, tillsammans med Försök igen.
 - Tydliga meddelanden när WebView2 saknas, när appen inte kan starta och när ett möte är skadat på disken.
 - Logga och ikon (Ljud-M) i fönstret, sidomenyn och aktivitetsfältet.
+- Installationsprogram för Windows (PyInstaller och Inno Setup) utan administratör. Det frågar innan WebView2 hämtas från Microsoft, och avinstallationen frågar om möten och modeller ska raderas (Nej är förval).
+- Microsofts Visual C++-filer följer med, så att whisper.cpp och llama.cpp startar också på en ny dator.
+- Bara en kopia av appen kan köras. En andra start visar det fönster som redan är öppet.
+- GitHub-flödet Build installer bygger installationsfilen och lägger den i ett utkast till en Release.
 - Felmeddelandena hänvisar till Inställningar i stället för till kommandon.
 
 ## [Opublicerad] – fas 6: Fönstret (första utkast)

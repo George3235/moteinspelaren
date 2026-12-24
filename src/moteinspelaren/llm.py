@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from moteinspelaren import downloads, paths
+from moteinspelaren import downloads, paths, runtime
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +36,7 @@ def server_exe(gpu: bool) -> Path:
     exe = folder / "llama-server.exe"
     if not exe.exists():
         raise LlmError("llama.cpp saknas. Öppna Inställningar och tryck på Ladda ner.")
+    runtime.place_beside(exe)
     return exe
 
 

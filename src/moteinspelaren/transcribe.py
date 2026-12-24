@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from moteinspelaren import downloads, filters, meetings, paths
+from moteinspelaren import downloads, filters, meetings, paths, runtime
 from moteinspelaren.recording import TRACK_FILES
 from moteinspelaren.tiers import Tier
 
@@ -56,6 +56,7 @@ def whisper_exe(gpu: bool) -> Path:
     exe = folder / "whisper-cli.exe"
     if not exe.exists():
         raise TranscribeError("whisper.cpp saknas. Öppna Inställningar och tryck på Ladda ner.")
+    runtime.place_beside(exe)
     return exe
 
 

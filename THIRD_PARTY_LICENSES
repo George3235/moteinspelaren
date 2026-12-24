@@ -1,9 +1,10 @@
 Third-party software and models used by Mötesinspelaren
 =======================================================
 
-None of these are bundled in this repository. The app downloads them when the
-user asks for it, from the sources below, and checks each file with SHA-256
-(see src/moteinspelaren/manifest.toml).
+None of these are bundled in this repository. The app downloads the programs and
+models when the user asks for it, from the sources below, and checks each file with
+SHA-256 (see src/moteinspelaren/manifest.toml). The installer contains Python and the
+Python packages; their full license texts are in the folder _internal\licenser.
 
 Programs
 --------
@@ -53,6 +54,22 @@ pywebview 6.2.1 (the window; uses Microsoft Edge WebView2, part of Windows)
   pycparser 3.12 (BSD-3-Clause), proxy-tools 0.1.0 (MIT), bottle 0.13.5 (MIT,
   pywebview's built-in web server, which the app turns off),
   typing-extensions 4.16.0 (PSF-2.0, a permissive license)
+
+Also in the installer
+---------------------
+Python 3.12
+  License: PSF-2.0 (permissive). Source: https://www.python.org
+PyInstaller (its small start program is part of Moteinspelaren.exe)
+  License: GPL-2.0 with an exception that allows programs under any license.
+  Source: https://pyinstaller.org
+Inno Setup 6 (the setup and uninstall programs)
+  License: Inno Setup License (free, also for commercial use). Source: https://jrsoftware.org
+Microsoft Visual C++ Runtime (msvcp140, vcruntime140, vcruntime140_1, vcomp140)
+  License: Microsoft's own terms, which allow the files to be shipped with a program.
+  Not an open license: an exception, because whisper.cpp and llama.cpp need the files
+  and a new computer can lack them.
+Microsoft Edge WebView2 setup (used only if WebView2 is missing and the user agrees)
+  License: Microsoft's own terms, which allow it to be shipped with a program.
 
 Development tools (not shipped)
 -------------------------------

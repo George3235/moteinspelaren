@@ -64,6 +64,8 @@ flowchart LR
 | `summarize.py` | Delar transkriptet i bitar på cirka 10 minuter, ber språkmodellen om punkter, beslut och att göra som JSON enligt ett schema, kontrollerar namn, datum och tider och sparar `underlag.json`. Sist en kort sammanfattning av alla punkter. |
 | `app.py` | Öppnar fönstret med pywebview och ger sidan klassen `Api`, det enda sättet för JavaScript att nå Python. Inspelning och bearbetning körs i bakgrundstrådar; sidan frågar efter läget några gånger i sekunden. Fel som användaren kan rätta kommer tillbaka som `{"fel": "..."}`; andra fel loggas utan innehåll. |
 | `children.py` | Lägger appen i ett Windows-jobbobjekt, så att `llama-server` och whisper avslutas när appen avslutas. |
+| `instance.py` | Ser till att bara en kopia av appen körs. En andra start tar fram det öppna fönstret. |
+| `runtime.py` | Lägger Microsofts Visual C++-filer bredvid `whisper-cli` och `llama-server` i den installerade appen. |
 | `gdpr.py` | GDPR-paketet: tre texter med föreningens namn och kontakt, och checklistan (sparas i `installningar.toml`). |
 | `editing.py` | Rättningar från fönstret: sparar ett dokuments text (anteckningarnas transkript och märkningen behålls) och raderar repliker ur transkriptet och ur anteckningarnas transkript. Raderingen loggas via `retention.log_deletion`. |
 | `tray.py` | Ikonen i aktivitetsfältet (Windows NotifyIcon via pythonnet), Ctrl+Alt+M (RegisterHotKey) och Windows-meddelanden. Skickar menyval och kortkommandot till sidan (`window.trayAction`), så att de gör samma sak som knapparna. Gömmer fönstret i stället för att stänga det när `Api.is_busy()`. |
@@ -82,6 +84,10 @@ flowchart LR
 `transcribe.py` äger också läsning och skrivning av `transkript.json` (`read_transcript`, `write_transcript`), som `diarize.py` använder.
 
 Internet används bara av `downloads.py` (när användaren trycker på Ladda ner eller kör `models download`) och `updates.py` (när användaren trycker på Sök efter uppdatering).
+
+## Från kod till installationsfil
+
+`installer/build.ps1` gör allt: PyInstaller (`moteinspelaren.spec`) bygger mappen `dist/Moteinspelaren`, och Inno Setup (`moteinspelaren.iss`) gör den till `Moteinspelaren-<version>-installation.exe`. GitHub-flödet `build-installer.yml` startas för hand, kör testerna och samma skript, och lägger filen i ett utkast till en Release. Programmet installeras i `%LOCALAPPDATA%\Programs\Moteinspelaren`, skilt från datamappen.
 
 ## Datamappen
 

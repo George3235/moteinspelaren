@@ -2,7 +2,7 @@
 
 Spelar in föreningens styrelsemöten och skriver svenska mötesanteckningar, en sammanfattning och att-göra-listor. Allt körs på din egen dator. Inget ljud och ingen text lämnar den.
 
-> **Status:** under utveckling, fas 6 av 7. Appen kan spela in, skriva ut vad som sades, visa vem som sa det och skriva mötesanteckningar och en sammanfattning. Ett första utkast av fönstret finns (`uv run moteinspelaren app`). Se [PLAN.md](PLAN.md).
+> **Status:** under utveckling, fas 7 av 7. Appen kan spela in, skriva ut vad som sades, visa vem som sa det och skriva mötesanteckningar och en sammanfattning. Ett första utkast av fönstret finns (`uv run moteinspelaren app`). Se [PLAN.md](PLAN.md).
 
 ## Varför
 
@@ -122,6 +122,16 @@ Tester:
 uv run pytest
 uv run ruff check .
 ```
+
+## Bygga installationsfilen
+
+Kräver [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
+```
+
+Filen hamnar i `dist`. För en ny version: ändra versionen i `pyproject.toml` och `src/moteinspelaren/__init__.py`, pusha, och kör **Actions → Build installer → Run workflow** på GitHub. Granska utkastet under Releases och tryck på Publish release.
 
 ## Mätvärden
 

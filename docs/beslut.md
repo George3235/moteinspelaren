@@ -175,3 +175,8 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-24 | Är mikrofonen helt tyst i 15 sekunder säger appen till. Inspelningen fortsätter | En avstängd mikrofon märks annars först efter mötet |
 | 2026-12-24 | Loggan är Ljud-M: fem ljudstaplar som bildar ett M. Ikonen i aktivitetsfältet är samma logga, röd under inspelning | George valde den bland tre förslag |
 | 2026-12-24 | Ikonfilerna ritas av `scripts/make_icons.py` med Windows egen System.Drawing och sparas i `web/` | Inget nytt beroende. Skriptet körs bara när loggan ändras |
+| 2026-12-24 | Microsofts Visual C++-filer skickas med installationen, fast licensen är Microsofts egen | George valde det. whisper.cpp och llama.cpp startar inte utan dem, en ny dator kan sakna dem, och Microsofts eget paket kräver administratör |
+| 2026-12-24 | Appen kopierar Visual C++-filerna till mappen för varje program den startar | Windows letar först där, så en gammal version på datorn stör inte |
+| 2026-12-24 | Microsofts lilla installationsprogram för WebView2 följer med i installationsfilen. Bygget kontrollerar Microsofts digitala signatur i stället för en fast SHA-256 | Microsoft byter ut filen utan förvarning, så en fast summa skulle stoppa bygget |
+| 2026-12-24 | Bara en kopia av appen kan köras åt gången | Två kopior kunde bearbeta samma möte, och installationen behöver veta om appen är öppen |
+| 2026-12-24 | Bygget ligger i mappen `installer/` | Håller isär det som bygger programmet och själva koden |

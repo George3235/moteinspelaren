@@ -1,6 +1,9 @@
+import tomllib
+from pathlib import Path
+
 import pytest
 
-from moteinspelaren import cli, meetings, transcribe
+from moteinspelaren import __version__, cli, meetings, transcribe
 
 
 def test_help_works(capsys):
@@ -67,3 +70,9 @@ def test_app_starts_without_a_console(monkeypatch):
     monkeypatch.setattr("sys.stderr", None)
     assert cli.main(["app"]) == 0
     assert started == [True]
+
+
+def test_the_version_is_the_same_in_both_places():
+    root = Path(__file__).parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))["project"]
+    assert project["version"] == __version__
