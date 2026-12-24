@@ -33,6 +33,10 @@ async function start() {
   });
   $("retry").addEventListener("click", rewriteDocuments);
   bindEditing();
+  // A file dropped on the window would else open in place of the app.
+  for (const type of ["dragover", "drop"]) {
+    window.addEventListener(type, (event) => event.preventDefault());
+  }
   bindExportMenu();
   bindTemplates();
   bindAssociation();
@@ -219,7 +223,7 @@ function showRecording(current) {
 function updateRecording(current) {
   if (!current.aktiv) {
     // The app stopped by itself (full disk); a press on Stoppa is handled in stopRecording.
-    if (state.recording && current.stoppad) recordingEnded(current);
+    if (state.recording && current.stoppad && !current.avslutar) recordingEnded(current);
     return;
   }
   const box = $("recording");
@@ -263,7 +267,9 @@ function drawLevels(levels, paused) {
 async function stopRecording() {
   $("stop").disabled = true;
   try {
-    await recordingEnded(await api().stop());
+    const result = await api().stop();
+    // Still being saved after an automatic stop: updateRecording takes over when it is done.
+    if (!result.avslutar) await recordingEnded(result);
   } finally {
     $("stop").disabled = false;
   }
@@ -278,15 +284,20 @@ async function recordingEnded(result) {
   $("levels").replaceChildren();
   $("agenda").value = "";
   drawRecordAttendance();
-  const work = result.bearbetning;
-  if (result.stoppad) state.stopNote = { id: work.mote, text: result.stoppad };
+  const id = result.sparat;
+  if (id && result.stoppad) state.stopNote = { id, text: result.stoppad };
   await refreshList();
   if (result.fel) {
     showRecordView();
     show("record-error", result.fel);
-  } else if (work && !work.klar) {
-    await openMeeting(work.mote);
-    followProcessing(work.mote);
+  } else if (id) {
+    const editors = [...document.querySelectorAll(".doc-edit, #view-template-edit")];
+    if (result.stoppad && editors.some((editor) => editor.checkVisibility())) {
+      flash(result.stoppad); // stay: opening the meeting would throw away unsaved text
+    } else {
+      await openMeeting(id);
+    }
+    if (result.bearbetning.mote === id) followProcessing(id);
   } else {
     showRecordView();
     flash("Inspelningen var för kort för att sparas.");
@@ -307,7 +318,7 @@ function followProcessing(id) {
       state.workError = work.fel ? { id: work.mote, text: work.fel } : null;
       await refreshList();
       if (state.view === work.mote) await openMeeting(work.mote, true);
-      flash(work.fel ? "Bearbetningen stannade. Ljudet finns kvar." : "Dokumenten är klara.");
+      flash(work.fel ? "Bearbetningen stannade." : "Dokumenten är klara.");
     }
   };
   tick();
@@ -325,6 +336,7 @@ function drawProcessing(work) {
   bar.hidden = Boolean(work.fel);
   if (work.fel) show("processing-error", work.fel);
   else hide("processing-error");
+  $("processing-slow").hidden = !work.utan_grafikkort || Boolean(work.fel);
   $("retry").hidden = !work.fel;
 }
 
@@ -375,7 +387,7 @@ async function openMeeting(id, keepTab = false) {
     // A failed step, or work cut off when the app closed: both continue with Försök igen.
     // The exact reason is only known until the app closes.
     const text = state.workError?.id === id ? state.workError.text : failedStep(meeting)
-      ? "Ett steg misslyckades. Ljudet finns kvar."
+      ? `Ett steg misslyckades.${meeting.ljud_finns ? " Ljudet finns kvar." : ""}`
       : "Bearbetningen blev inte klar, till exempel för att appen stängdes. Ljudet finns kvar.";
     drawProcessing({ mote: id, klar: true, fel: text, text: "" });
   }
@@ -388,7 +400,9 @@ function failedStep(meeting) {
 }
 
 function stoppedProcessing(meeting) {
-  if (meeting.klar || meeting.id === state.processingId || meeting.id === state.recordingId) return false;
+  if (meeting.id === state.processingId || meeting.id === state.recordingId) return false;
+  if (state.workError?.id === meeting.id) return true; // also when old documents are still there
+  if (meeting.klar) return false;
   return failedStep(meeting) || meeting.ljud_finns;
 }
 

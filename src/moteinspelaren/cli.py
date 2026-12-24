@@ -449,6 +449,8 @@ def _start_log() -> None:
     """Technical events only. Never transcript text, names or audio (see CLAUDE.md)."""
     folder = paths.data_dir() / "loggar"
     folder.mkdir(parents=True, exist_ok=True)
+    # pywebview logs whole tracebacks, which can hold file paths with the user's name.
+    logging.getLogger("pywebview").propagate = False
     logging.basicConfig(
         filename=folder / "moteinspelaren.log",
         level=logging.INFO,

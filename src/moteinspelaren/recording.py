@@ -229,9 +229,13 @@ class Recorder:
             )
         self._open_sources()
         try:
-            self.tracks = {name: Track(self.folder / TRACK_FILES[name]) for name in self.sources}
+            for name in self.sources:
+                self.tracks[name] = Track(self.folder / TRACK_FILES[name])
         except BaseException:
             self.backend.close(self.sources)
+            for name, track in self.tracks.items():  # nothing is recorded in them yet
+                track.file.close()
+                (self.folder / TRACK_FILES[name]).unlink()
             raise
         self._running_since = self._last_device_check = self.clock()
 

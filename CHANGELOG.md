@@ -15,6 +15,9 @@
 - Orsaken till att bearbetningen stannade står kvar i mötet, tillsammans med Försök igen.
 - Tydliga meddelanden när WebView2 saknas, när appen inte kan starta och när ett möte är skadat på disken.
 - Logga och ikon (Ljud-M) i fönstret, sidomenyn och aktivitetsfältet.
+- README för den som ska använda appen: installation, varför Windows varnar, nivåer, mätvärden och ansvar. Manus till demovideon i `docs/demovideo.md`.
+- Fönstret säger till när grafikkortet inte går att använda och processorn tar över.
+- Rättat efter granskningen: webbläsaren stängs inte längre med appen, ett möte som sparats vid full disk kallas inte "för kort", texten till språkmodellen går aldrig via en proxy, en fil som släpps på fönstret öppnas inte, och "Ljudet finns kvar" står bara när det stämmer.
 - Installationsprogram för Windows (PyInstaller och Inno Setup) utan administratör. Det frågar innan WebView2 hämtas från Microsoft, och avinstallationen frågar om möten och modeller ska raderas (Nej är förval).
 - Microsofts Visual C++-filer följer med, så att whisper.cpp och llama.cpp startar också på en ny dator.
 - Bara en kopia av appen kan köras. En andra start visar det fönster som redan är öppet.

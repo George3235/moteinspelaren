@@ -202,3 +202,16 @@ def test_a_recording_that_is_still_running_is_left_alone(setup):
     assert meetings.read_meta(folder)["status"] == "spelar in"
     assert (folder / "mic.wav").exists()
     recorder.stop()
+
+
+def test_a_start_that_fails_halfway_leaves_only_an_empty_meeting(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOTEINSPELAREN_HOME", str(tmp_path))
+    folder = meetings.new_meeting("samtal")
+    (folder / "system.wav").mkdir()  # makes the second track impossible to open
+    recorder = recording.Recorder(folder, "samtal", FakeBackend("samtal"), FakeClock())
+    with pytest.raises(OSError):
+        recorder.start()
+    assert not (folder / "mic.wav").exists()
+    (folder / "system.wav").rmdir()
+    meetings.remove_if_empty(folder)
+    assert not folder.exists()

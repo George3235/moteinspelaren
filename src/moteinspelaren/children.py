@@ -2,12 +2,13 @@
 
 The work runs on background threads. If the window is closed in the middle of it,
 those threads just stop, and llama-server would go on listening on 127.0.0.1.
-A Windows job object with "kill on job close" ends every program the app started
+A Windows job object with "kill on job close" ends the programs in it
 as soon as the app itself ends, also after a crash.
 """
 
 import ctypes
 import logging
+import subprocess
 from ctypes import wintypes
 
 log = logging.getLogger(__name__)
@@ -42,26 +43,30 @@ class _ExtendedLimits(ctypes.Structure):
     ]
 
 
-def end_with_this_process() -> None:
-    """Put this process in a job; programs it starts afterwards end with it."""
+def end_with_app(process: subprocess.Popen) -> None:
+    """Put one of our programs in the job. Only those: a browser that the app opened
+    would otherwise close together with the app."""
     global _job
+    if _job is None:
+        _job = _new_job()
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    if not kernel32.AssignProcessToJobObject(
+        wintypes.HANDLE(_job), wintypes.HANDLE(int(process._handle))
+    ):
+        # The app still works; only a crash could then leave the program running.
+        log.warning("job object not used (error %s)", ctypes.get_last_error())
+
+
+def _new_job() -> int | None:
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateJobObjectW.restype = wintypes.HANDLE
-    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
     job = kernel32.CreateJobObjectW(None, None)
     limits = _ExtendedLimits()
     limits.BasicLimitInformation.LimitFlags = _KILL_ON_JOB_CLOSE
-    ok = job and kernel32.SetInformationJobObject(
+    kernel32.SetInformationJobObject(
         wintypes.HANDLE(job),
         _EXTENDED_LIMIT_INFORMATION,
         ctypes.byref(limits),
         ctypes.sizeof(limits),
     )
-    ok = ok and kernel32.AssignProcessToJobObject(
-        wintypes.HANDLE(job), wintypes.HANDLE(kernel32.GetCurrentProcess())
-    )
-    if not ok:
-        # The app still works; only a crash could then leave a child running.
-        log.warning("job object not set up (error %s)", ctypes.get_last_error())
-        return
-    _job = job
+    return job

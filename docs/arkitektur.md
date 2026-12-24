@@ -1,6 +1,6 @@
 # Arkitektur
 
-Läget efter fas 5. Filen uppdateras i varje fas.
+Läget efter fas 7. Filen uppdateras i varje fas.
 
 ```mermaid
 flowchart LR
@@ -36,6 +36,11 @@ flowchart LR
     app --> models[models.py<br>vald nivå, nedladdning]
     app --> updates[updates.py<br>frågar GitHub]
     models --> downloads
+    app --> instance[instance.py<br>en kopia åt gången]
+    transcribe --> runtime[runtime.py<br>Visual C++-filer]
+    llm --> runtime
+    transcribe --> children[children.py<br>avslutas med appen]
+    llm --> children
     models --> association
     editing --> retention
     tray[tray.py<br>ikon, Ctrl+Alt+M, meddelanden] --> app
@@ -46,6 +51,7 @@ flowchart LR
     recording --> meetings[meetings.py<br>mötesmapp + meta.json]
     meetings --> paths
     gh[GitHub Actions<br>build-whisper.yml] -. bygger whisper.cpp CPU + Vulkan .-> manifest
+    gh2[GitHub Actions<br>build-installer.yml] -. bygger installationsfilen .-> app
 ```
 
 | Modul | Ansvar |
@@ -63,7 +69,7 @@ flowchart LR
 | `pipeline.py` | Kör de steg som inte är klara (transkribering, talare, dokument), skriver dokumenten och raderar ljudet först när alla steg är klara. Fyller i datum, längd, deltagare och frånvarande. |
 | `summarize.py` | Delar transkriptet i bitar på cirka 10 minuter, ber språkmodellen om punkter, beslut och att göra som JSON enligt ett schema, kontrollerar namn, datum och tider och sparar `underlag.json`. Sist en kort sammanfattning av alla punkter. |
 | `app.py` | Öppnar fönstret med pywebview och ger sidan klassen `Api`, det enda sättet för JavaScript att nå Python. Inspelning och bearbetning körs i bakgrundstrådar; sidan frågar efter läget några gånger i sekunden. Fel som användaren kan rätta kommer tillbaka som `{"fel": "..."}`; andra fel loggas utan innehåll. |
-| `children.py` | Lägger appen i ett Windows-jobbobjekt, så att `llama-server` och whisper avslutas när appen avslutas. |
+| `children.py` | Lägger `llama-server` och whisper i ett Windows-jobbobjekt, så att de avslutas när appen avslutas. Webbläsaren som visar uppdateringssidan ligger utanför och påverkas inte. |
 | `instance.py` | Ser till att bara en kopia av appen körs. En andra start tar fram det öppna fönstret. |
 | `runtime.py` | Lägger Microsofts Visual C++-filer bredvid `whisper-cli` och `llama-server` i den installerade appen. |
 | `gdpr.py` | GDPR-paketet: tre texter med föreningens namn och kontakt, och checklistan (sparas i `installningar.toml`). |
@@ -75,7 +81,7 @@ flowchart LR
 | `web/` | Sidan: `index.html`, `app.css` och `app.js`, och loggan (`logo.svg`, och `.ico`-filerna som `scripts/make_icons.py` ritar). Laddas som en lokal fil, med en Content-Security-Policy som stoppar allt utifrån. Text från möten sätts in med `textContent`, aldrig som HTML. |
 | `llm.py` | Startar `llama-server` på 127.0.0.1 med slumpad port och nyckel (Vulkan först, CPU som reserv), ställer frågor och stänger servern. Kraschar den på grafikkortet mitt i startas den om på processorn. |
 | `templates.py` | Läser mallar (TOML) och fyller i `anteckningar.md` och `sammanfattning.md`. |
-| `retention.py` | Raderar transkript, anteckningar och underlag 15 dagar efter mötet och skriver det i `loggar\radering.log`. Körs vid varje kommando. |
+| `retention.py` | Raderar transkript, anteckningar och underlag 15 dagar efter mötet och skriver det i `loggar\radering.log`. Körs vid varje kommando, varje timme medan appen är öppen och när möteslistan läses in. |
 | `filters.py` | Rena funktioner: tar bort kända påhittade rader och ekorader på mikrofonen. |
 | `audio.py` | Rena funktioner: omvandling till 16 kHz mono, synk mot inspelningsklockan, nivåmätare. |
 | `meetings.py` | Skapar mötesmappen och läser och skriver `meta.json` (säker skrivning via temporär fil). |
@@ -98,11 +104,12 @@ Internet används bara av `downloads.py` (när användaren trycker på Ladda ner
   moten\
     2026-12-19_1830\  mic.wav, system.wav (raderas när alla steg lyckats), meta.json,
                       transkript.json, underlag.json, anteckningar.md (raderas efter 15 dagar),
-                      sammanfattning.md (sparas), dagordning.txt (valfri)
+                      sammanfattning.md (sparas), dagordning.txt (valfri, raderas efter 15 dagar)
   mallar\    egna mallar (*.toml)
   loggar\    moteinspelaren.log (bara tekniska händelser), radering.log (datum och filtyp)
   styrelse.txt, ordlista.txt   valfria, ett namn eller ord per rad
-  installningar.toml           valfri, organisation = "Föreningens namn"
+  installningar.toml           föreningens namn och kontakt, vald nivå, GDPR-checklistan, om guiden är klar
+  webview\                     fönstrets cache, töms när appen stängs
 ```
 
 ## Om något går fel

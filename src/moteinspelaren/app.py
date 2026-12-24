@@ -18,7 +18,6 @@ from pathlib import Path
 from moteinspelaren import (
     __version__,
     association,
-    children,
     diarize,
     editing,
     export,
@@ -39,6 +38,7 @@ from moteinspelaren import (
 from moteinspelaren.recording import (
     DEVICE_ERROR,
     TICK_S,
+    TRACK_FILES,
     DiskFullError,
     Recorder,
     RecordingError,
@@ -51,6 +51,10 @@ log = logging.getLogger(__name__)
 WEB = Path(__file__).parent / "web"
 PAGE = WEB / "index.html"
 TITLE = "Mötesinspelaren"
+STOP_ERROR = (
+    "Inspelningen gick inte att avsluta. Ljudet finns kvar. "
+    "Kontrollera att disken har plats och starta om appen."
+)
 USER_ERRORS = (
     transcribe.TranscribeError,
     diarize.DiarizeError,
@@ -80,7 +84,12 @@ class Api:
         self._recorder: Recorder | None = None
         self._levels: dict[str, float] = {}
         self._mic_heard_at = 0.0
-        self._stopped: str | None = None  # why the app itself stopped the last recording
+        self._stopping = False  # between Stoppa and the start of the processing
+        # How the last recording ended: why the app itself stopped it, the meeting it
+        # became (None if too short), and what went wrong when saving it.
+        self._stopped: str | None = None
+        self._saved: str | None = None
+        self._stop_error: str | None = None
         self._work = {"mote": None, "text": "", "procent": None, "fel": None, "klar": True}
         self._info: hardware.Hardware | None = None
         self._downloader = models.Downloader()
@@ -399,7 +408,7 @@ class Api:
         agenda: str = "",
     ) -> dict:
         with self._lock:
-            if self._recorder is not None:
+            if self._recorder is not None or self._stopping:
                 return {"fel": "En inspelning pågår redan."}
             if not self._work["klar"]:
                 return {"fel": "Vänta tills förra mötet är bearbetat."}
@@ -426,7 +435,8 @@ class Api:
             if agenda.strip():
                 (folder / AGENDA).write_text(agenda.strip() + "\n", "utf-8")
             self._recorder = recorder
-            self._stopped, self._mic_heard_at = None, time.monotonic()
+            self._stopped = self._saved = self._stop_error = None
+            self._mic_heard_at = time.monotonic()
         threading.Thread(target=self._keep_recording, args=(recorder,), daemon=True).start()
         return self.recording_state()
 
@@ -434,8 +444,7 @@ class Api:
         with self._lock:
             recorder = self._recorder
             if recorder is None:
-                work = dict(self._work)
-                return {"aktiv": False, "bearbetning": work, "stoppad": self._stopped}
+                return self._idle_state()
             return {
                 "aktiv": True,
                 "mote": recorder.folder.name,
@@ -448,6 +457,12 @@ class Api:
                 "bearbetning": dict(self._work),
             }
 
+    def _idle_state(self) -> dict:
+        """Not recording: how the last recording ended. Call with the lock held."""
+        state = {"aktiv": False, "avslutar": self._stopping, "bearbetning": dict(self._work)}
+        state |= {"stoppad": self._stopped, "sparat": self._saved}
+        return state | ({"fel": self._stop_error} if self._stop_error else {})
+
     def pause(self) -> dict:
         return self._with_recorder(lambda r: r.resume() if r.paused else r.pause())
 
@@ -458,17 +473,17 @@ class Api:
     def stop(self) -> dict:
         with self._lock:
             recorder, self._recorder = self._recorder, None
-        if recorder is None:
-            return self.recording_state()
+            if recorder is None:
+                return self._idle_state()
+            self._stopping = True  # until the files are closed and the processing has begun
         try:
-            meta = recorder.stop()
+            if recorder.stop()["langd_s"] >= 1:
+                self._saved = recorder.folder.name
+                self.process(recorder.folder.name)
         except OSError:  # recover_interrupted() finishes it at the next start
-            return self.recording_state() | {
-                "fel": "Inspelningen gick inte att avsluta. Ljudet finns kvar. "
-                "Kontrollera att disken har plats och starta om appen."
-            }
-        if meta["langd_s"] >= 1:
-            self.process(recorder.folder.name)
+            self._stop_error = STOP_ERROR
+        finally:
+            self._stopping = False
         return self.recording_state()
 
     # --- Processing ----------------------------------------------------------
@@ -483,17 +498,18 @@ class Api:
                 return {"fel": "Ett annat möte bearbetas just nu."}
             self._work = {"mote": folder.name, "text": "Startar", "procent": None}
             self._work |= {"fel": None, "klar": False}
+            hardware.gpu_failed.clear()
         threading.Thread(target=self._run_process, args=(folder,), daemon=True).start()
         return {"bearbetning": dict(self._work)}
 
     def processing_state(self) -> dict:
         with self._lock:
-            return dict(self._work)
+            return self._work | {"utan_grafikkort": hardware.gpu_failed.is_set()}
 
     def is_busy(self) -> bool:
         """Recording, processing or downloading: closing the window should then only hide it."""
         with self._lock:
-            working = self._recorder is not None or not self._work["klar"]
+            working = self._recorder is not None or self._stopping or not self._work["klar"]
         return working or self._downloader.state()["pagar"]
 
     # --- Internals -----------------------------------------------------------
@@ -556,14 +572,14 @@ class Api:
                 piece_progress=piece,
             )
         except USER_ERRORS as error:
-            self._set_work(fel=str(error), klar=True)
+            self._set_work(fel=str(error) + _audio_kept(folder), klar=True)
             self._on_processed(folder.name, False)
             return
         except Exception as error:
             # Only the type: an error message can quote transcript text.
             log.error("processing failed: %s", type(error).__name__)
             text = paths.DISK_FULL if paths.is_disk_full(error) else "Något gick fel. Försök igen."
-            self._set_work(fel=f"{text} Ljudet finns kvar.", klar=True)
+            self._set_work(fel=text + _audio_kept(folder), klar=True)
             self._on_processed(folder.name, False)
             return
         self._set_work(text="Klart", procent=100, klar=True)
@@ -680,11 +696,20 @@ def _summary_item(folder: Path) -> dict:
         "steg": {step: steps.get(step, "väntar") for step in pipeline.STEPS},
         "steg_text": STEP_TEXT,
         "klar": all(steps.get(step) == "klar" for step in pipeline.STEPS),
-        "ljud_finns": any((folder / name).exists() for name in ("mic.wav", "system.wav")),
+        "ljud_finns": _has_audio(folder),
         "raderas": due.strftime("%Y-%m-%d"),
         "dagar_kvar": max((due - datetime.now(due.tzinfo)).days, 0),
         "har_anteckningar": (folder / templates.NOTES).exists(),
     }
+
+
+def _has_audio(folder: Path) -> bool:
+    return any((folder / name).exists() for name in TRACK_FILES.values())
+
+
+def _audio_kept(folder: Path) -> str:
+    # When only the documents are written again, the audio is already deleted.
+    return " Ljudet finns kvar." if _has_audio(folder) else ""
 
 
 def _read(path: Path) -> str:
@@ -719,7 +744,6 @@ def _open_window() -> None:
         )
         return
     recover_interrupted()
-    children.end_with_this_process()  # llama-server and whisper end with the app
     api = Api()
     api._window = webview.create_window(
         TITLE,

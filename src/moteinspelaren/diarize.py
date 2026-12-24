@@ -84,9 +84,7 @@ def find_turns(wav: Path, num_speakers: int | None, progress) -> list[Turn]:
     try:
         result = sherpa_onnx.OfflineSpeakerDiarization(config).process(read_wav(wav), report)
     except RuntimeError:  # e.g. more speakers asked for than voices found
-        raise DiarizeError(
-            "Talaruppdelningen misslyckades. Ljudet finns kvar, försök igen."
-        ) from None
+        raise DiarizeError("Talaruppdelningen misslyckades. Försök igen.") from None
     return [Turn(r.start, r.end, r.speaker) for r in result.sort_by_start_time()]
 
 

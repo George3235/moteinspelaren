@@ -4,7 +4,8 @@ Third-party software and models used by Mötesinspelaren
 None of these are bundled in this repository. The app downloads the programs and
 models when the user asks for it, from the sources below, and checks each file with
 SHA-256 (see src/moteinspelaren/manifest.toml). The installer contains Python and the
-Python packages; their full license texts are in the folder _internal\licenser.
+Python packages; their license texts are in the folder _internal\licenser
+(proxy-tools, MIT, and sherpa-onnx-core, Apache-2.0, ship without a text of their own).
 
 Programs
 --------
@@ -47,7 +48,7 @@ sherpa-onnx 2.0.4 and sherpa-onnx-core (bundles ONNX Runtime, MIT)
 python-docx 1.2.0 (Word export)
   License: MIT. Source: https://github.com/python-openxml/python-docx
   Installed with it: lxml 6.2.1 (BSD-3-Clause; bundles libxml2 and libxslt, MIT)
-pywebview 6.2.1 (the window; uses Microsoft Edge WebView2, part of Windows)
+pywebview 6.2.1 (the window; uses Microsoft Edge WebView2)
   License: BSD-3-Clause. Source: https://github.com/r0x0r/pywebview
   Installed with it:
   pythonnet 3.2.1 (MIT), clr-loader 0.3.1 (MIT), cffi 2.1.1 (MIT-0),
@@ -57,8 +58,10 @@ pywebview 6.2.1 (the window; uses Microsoft Edge WebView2, part of Windows)
 
 Also in the installer
 ---------------------
-Python 3.12
+Python 3.12 (bundles OpenSSL 3, Apache-2.0)
   License: PSF-2.0 (permissive). Source: https://www.python.org
+Microsoft WebView2 SDK (the .dll files that come with pywebview)
+  License: BSD-3-Clause. Source: https://www.nuget.org/packages/Microsoft.Web.WebView2
 PyInstaller (its small start program is part of Moteinspelaren.exe)
   License: GPL-2.0 with an exception that allows programs under any license.
   Source: https://pyinstaller.org

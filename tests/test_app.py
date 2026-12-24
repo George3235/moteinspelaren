@@ -448,3 +448,59 @@ def test_a_full_disk_during_processing_is_said_in_plain_swedish(meeting):
     api = make_api(FakeProcess(OSError(errno.ENOSPC, "No space left on device")))
     api.process(meeting.name)
     assert wait_until_done(api)["fel"].startswith("Disken är full.")
+
+
+def test_a_slow_save_is_never_reported_as_too_short():
+    saving, go_on = threading.Event(), threading.Event()
+
+    class FullDisk(FakeRecorder):
+        def tick(self):
+            raise DiskFullError
+
+        def stop(self):
+            saving.set()
+            go_on.wait(5)
+            return super().stop()
+
+    api = make_api(recorder=FullDisk)
+    told = threading.Event()
+    api._on_stopped = lambda text: told.set()
+    api.start_recording("fysiskt", "", None)
+    [meeting] = api.overview()["moten"]
+    assert saving.wait(5)
+    state = api.recording_state()
+    assert state["avslutar"] and state["sparat"] is None and api.is_busy()
+    assert "fel" in api.start_recording("fysiskt", "", None)
+    go_on.set()
+    assert told.wait(5)
+    state = api.recording_state()
+    assert not state["avslutar"] and state["sparat"] == meeting["id"]
+
+
+def test_a_failed_save_after_an_automatic_stop_is_shown():
+    class Broken(FakeRecorder):
+        def tick(self):
+            raise DiskFullError
+
+        def stop(self):
+            raise OSError("disk")
+
+    api = make_api(recorder=Broken)
+    told = threading.Event()
+    api._on_stopped = lambda text: told.set()
+    api.start_recording("fysiskt", "", None)
+    assert told.wait(5)
+    assert api.recording_state()["fel"] == app.STOP_ERROR
+
+
+def test_errors_only_promise_the_audio_when_it_is_there():
+    def failing(*args, **kwargs):
+        raise app.summarize.SummarizeError("Modellen saknas.")
+
+    api = make_api(failing)
+    folder = meetings.new_meeting("fysiskt")
+    api.process(folder.name)
+    assert wait_until_done(api)["fel"] == "Modellen saknas."
+    (folder / "mic.wav").write_bytes(b"x")
+    api.process(folder.name)
+    assert wait_until_done(api)["fel"] == "Modellen saknas. Ljudet finns kvar."

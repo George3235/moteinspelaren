@@ -35,7 +35,7 @@ def label(meeting_id: str) -> str:
 def processed_text(meeting_id: str, ok: bool) -> str:
     if ok:
         return f"Dokumenten från mötet {label(meeting_id)} är klara."
-    return f"Bearbetningen av mötet {label(meeting_id)} stannade. Ljudet finns kvar."
+    return f"Bearbetningen av mötet {label(meeting_id)} stannade. Öppna appen och försök igen."
 
 
 def reminder_text(meeting_id: str) -> str:

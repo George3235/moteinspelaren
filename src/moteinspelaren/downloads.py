@@ -19,10 +19,7 @@ from moteinspelaren.tiers import Tier
 
 CHUNK = 1024 * 1024
 # For steps that fail when the computer is too small or something blocks the programs.
-TRY_THIS = (
-    "Ljudet finns kvar. Stäng andra program och försök igen, "
-    "eller välj en lägre nivå i Inställningar."
-)
+TRY_THIS = "Stäng andra program och försök igen, eller välj en lägre nivå i Inställningar."
 INTERRUPTED = (
     "Nedladdningen avbröts. Kontrollera internet och försök igen, "
     "så fortsätter den där den slutade."

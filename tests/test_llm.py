@@ -26,7 +26,7 @@ def server_answering(monkeypatch, *choices):
         sent.append(json.loads(request.data))
         return FakeResponse(choices[len(sent) - 1])
 
-    monkeypatch.setattr(llm.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(llm._local, "open", urlopen)
     server = llm.LlmServer(model=None, gpu=False)
     server.url, server.key = "http://127.0.0.1:1", "nyckel"
     return server, sent
@@ -44,7 +44,7 @@ def test_a_looping_answer_is_asked_again_with_some_randomness(monkeypatch):
 def test_two_bad_answers_give_a_swedish_error(monkeypatch):
     bad = {"finish_reason": "stop", "message": {"content": "inte json"}}
     server, _ = server_answering(monkeypatch, bad, bad)
-    with pytest.raises(llm.LlmError, match="Ljudet finns kvar"):
+    with pytest.raises(llm.LlmError, match="Försök igen"):
         server.ask("s", "u", {})
 
 
@@ -56,8 +56,9 @@ def test_the_server_only_listens_on_this_computer():
 def test_a_graphics_card_that_fails_halfway_is_replaced_by_the_cpu(monkeypatch):
     good = {"finish_reason": "stop", "message": {"content": '{"a": 2}'}}
     server, _ = server_answering(monkeypatch, good)
-    answering = llm.urllib.request.urlopen
-    server.on_gpu = True
+    answering = llm._local.open
+    server.gpu = server.on_gpu = True
+    llm.hardware.gpu_failed.clear()
     started = []
 
     def urlopen(request, timeout):
@@ -65,11 +66,12 @@ def test_a_graphics_card_that_fails_halfway_is_replaced_by_the_cpu(monkeypatch):
             raise ConnectionResetError
         return answering(request, timeout)
 
-    monkeypatch.setattr(llm.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(llm._local, "open", urlopen)
     monkeypatch.setattr(llm, "server_exe", lambda gpu: "gpu" if gpu else "cpu")
     monkeypatch.setattr(server, "_start", lambda exe, gpu_layers: started.append(exe) or True)
     assert server.ask("s", "u", {}) == {"a": 2}
     assert started == ["cpu"]
+    assert llm.hardware.gpu_failed.is_set()  # the window says why it is slow
 
 
 def test_a_blocked_program_gives_advice_instead_of_a_crash(monkeypatch, tmp_path):
@@ -80,3 +82,8 @@ def test_a_blocked_program_gives_advice_instead_of_a_crash(monkeypatch, tmp_path
     monkeypatch.setattr(llm, "server_exe", lambda gpu: tmp_path / "llama-server.exe")
     with pytest.raises(llm.LlmError, match="lägre nivå"):
         llm.LlmServer(tmp_path / "model.gguf", gpu=True).__enter__()
+
+
+def test_the_transcript_never_goes_through_a_proxy():
+    handlers = [type(handler).__name__ for handler in llm._local.handlers]
+    assert "ProxyHandler" not in handlers  # an empty one is left out: no proxy at all

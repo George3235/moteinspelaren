@@ -14,7 +14,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from moteinspelaren import downloads, filters, meetings, paths, runtime
+from moteinspelaren import (
+    children,
+    downloads,
+    filters,
+    hardware,
+    meetings,
+    paths,
+    runtime,
+)
 from moteinspelaren.recording import TRACK_FILES
 from moteinspelaren.tiers import Tier
 
@@ -101,6 +109,7 @@ def run_whisper(exe: Path, model: Path, wav: Path, out: Path, progress) -> bool:
     except OSError as error:  # e.g. stopped by an antivirus program
         log.warning("whisper-cli did not start (%s)", type(error).__name__)
         return False
+    children.end_with_app(process)
     try:
         for line in process.stderr:
             if match := re.search(r"progress = (\d+)%", line):
@@ -198,6 +207,7 @@ def _transcribe_track(wav, track, model, gpu, progress, run) -> list[Segment]:
             except TranscribeError:  # the Vulkan build isn't installed
                 gpu = False
             if not gpu:
+                hardware.gpu_failed.set()
                 log.warning("Vulkan build failed on track %s; falling back to CPU", track)
         if not gpu and not run(whisper_exe(False), model, wav, out, report):
             raise TranscribeError(f"Transkriberingen misslyckades. {downloads.TRY_THIS}")

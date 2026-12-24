@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from moteinspelaren import downloads, paths, runtime
+from moteinspelaren import children, downloads, hardware, paths, runtime
 
 log = logging.getLogger(__name__)
 
@@ -25,6 +25,9 @@ START_TIMEOUT_S = 300  # a big model on a slow disk takes a while to load
 MAX_ANSWER_TOKENS = 4096  # a piece needs about 1500; more means the model is looping
 ANSWER_TIMEOUT_S = 1800
 RETRY_TEMPERATURES = (0, 0.5)  # one 10-minute piece on the CPU of an 8 GB computer
+
+# Never through a proxy set in Windows: the questions hold the transcript.
+_local = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 class LlmError(Exception):
@@ -67,6 +70,8 @@ class LlmServer:
 
     def _start_on_cpu(self) -> None:
         self.on_gpu = False
+        if self.gpu:
+            hardware.gpu_failed.set()
         if not self._start(server_exe(False), gpu_layers=0):
             raise LlmError(f"Språkmodellen kunde inte starta. {downloads.TRY_THIS}")
 
@@ -95,6 +100,7 @@ class LlmServer:
         except OSError as error:  # e.g. stopped by an antivirus program
             log.warning("llama-server did not start (%s)", type(error).__name__)
             return False
+        children.end_with_app(self.process)
         deadline = time.monotonic() + START_TIMEOUT_S
         while time.monotonic() < deadline and self.process.poll() is None:
             if self._healthy():
@@ -106,7 +112,7 @@ class LlmServer:
 
     def _healthy(self) -> bool:
         try:
-            with urllib.request.urlopen(f"{self.url}/health", timeout=2) as response:
+            with _local.open(f"{self.url}/health", timeout=2) as response:
                 return response.status == 200
         except (urllib.error.URLError, OSError):
             return False
@@ -133,7 +139,7 @@ class LlmServer:
             if answer is not None:
                 return answer
             log.warning("llama-server answer cut off or unreadable (temperature %s)", temperature)
-        raise LlmError("Språkmodellen gav inget svar. Ljudet finns kvar, försök igen.")
+        raise LlmError("Språkmodellen gav inget svar. Försök igen.")
 
     def _ask_once(self, system: str, user: str, schema: dict, temperature: float) -> dict | None:
         body = {
@@ -153,7 +159,7 @@ class LlmServer:
             headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.key}"},
         )
         try:
-            with urllib.request.urlopen(request, timeout=ANSWER_TIMEOUT_S) as response:
+            with _local.open(request, timeout=ANSWER_TIMEOUT_S) as response:
                 choice = json.loads(response.read())["choices"][0]
             if choice.get("finish_reason") == "length":
                 return None

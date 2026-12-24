@@ -6,9 +6,11 @@ import time
 PARENT = """
 import subprocess, sys
 from moteinspelaren import children
-children.end_with_this_process()
-child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
-print(child.pid, flush=True)
+wait = [sys.executable, "-c", "import time; time.sleep(60)"]
+quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+ours, other = subprocess.Popen(wait, **quiet), subprocess.Popen(wait, **quiet)
+children.end_with_app(ours)
+print(ours.pid, other.pid, flush=True)
 """
 
 
@@ -23,13 +25,17 @@ def _alive(pid: int) -> bool:
     return code.value == 259  # STILL_ACTIVE
 
 
-def test_child_programs_end_when_the_app_ends():
+def test_only_our_own_programs_end_when_the_app_ends():
     parent = subprocess.run(
         [sys.executable, "-c", PARENT], capture_output=True, text=True, timeout=30
     )
-    pid = int(parent.stdout.split()[0])
+    pid, other = map(int, parent.stdout.split())
     for _ in range(50):
         if not _alive(pid):
             break
         time.sleep(0.1)
-    assert not _alive(pid)
+    try:
+        assert not _alive(pid)
+        assert _alive(other)  # e.g. the browser with the update page
+    finally:
+        subprocess.run(["taskkill", "/F", "/PID", str(other)], capture_output=True)

@@ -180,3 +180,8 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-24 | Microsofts lilla installationsprogram för WebView2 följer med i installationsfilen. Bygget kontrollerar Microsofts digitala signatur i stället för en fast SHA-256 | Microsoft byter ut filen utan förvarning, så en fast summa skulle stoppa bygget |
 | 2026-12-24 | Bara en kopia av appen kan köras åt gången | Två kopior kunde bearbeta samma möte, och installationen behöver veta om appen är öppen |
 | 2026-12-24 | Bygget ligger i mappen `installer/` | Håller isär det som bygger programmet och själva koden |
+| 2026-12-24 | Frågorna till `llama-server` går aldrig via Windows proxyinställning | De innehåller transkriptet. En kontorsdator kan skicka även 127.0.0.1 till en proxy |
+| 2026-12-24 | Bara `llama-server` och whisper avslutas tillsammans med appen | Tidigare stängdes också en webbläsare som appen startat, kanske mitt i en uppdatering |
+| 2026-12-24 | Installationen föreslår en genväg på skrivbordet, som går att bocka av | De flesta letar där först |
+| 2026-12-24 | Kommandona i den installerade appen skriver ingen text i terminalen | Med en konsol skulle ett svart fönster synas vid varje start |
+| 2026-12-24 | pywebviews egna fel skrivs inte i loggen | De innehåller sökvägar med användarens namn |

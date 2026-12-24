@@ -17,4 +17,7 @@ def place_beside(exe: Path) -> None:
     for source in (Path(bundle) / "vcruntime").glob("*.dll"):
         target = exe.with_name(source.name)
         if not target.exists():
-            shutil.copyfile(source, target)
+            # Renamed at the end: a copy cut off halfway would otherwise be kept for good.
+            half = target.with_suffix(".tmp")
+            shutil.copyfile(source, half)
+            half.replace(target)
