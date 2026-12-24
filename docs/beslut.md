@@ -186,3 +186,4 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-24 | Kommandona i den installerade appen skriver ingen text i terminalen | Med en konsol skulle ett svart fönster synas vid varje start |
 | 2026-12-24 | pywebviews egna fel skrivs inte i loggen | De innehåller sökvägar med användarens namn |
 | 2026-12-24 | Ctrl+Alt+M går inte att ändra (avviker från PLAN.md) | George valde det. Byggs om någon får en krock med ett annat program |
+| 2026-12-24 | Appen frågar WebView2 med korta mellanrum om PDF:en är klar, i högst 60 sekunder | Att vänta på `.Result` låser all Python, även fönstret som PDF:en behöver. Appen frös så i Georges första test |

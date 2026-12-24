@@ -72,6 +72,7 @@ STEP_TEXT = {
 AGENDA = "dagordning.txt"
 MUTED_LEVEL = 0.0002  # a muted or blocked microphone; a quiet room is several times louder
 MUTED_AFTER_S = 15
+PDF_TIMEOUT_S = 60  # a long transcript takes a few seconds
 
 
 class Api:
@@ -619,7 +620,7 @@ class Api:
             started["task"] = view.CoreWebView2.PrintToPdfAsync(str(path), None)
 
         view.Invoke(Func[Object](start))
-        if not started["task"].Result:
+        if not _finished(started["task"]):
             raise OSError("PDF failed")
 
     def _set_work(self, **changes) -> None:
@@ -633,6 +634,21 @@ FILE_TYPES = {
     "pdf": "PDF (*.pdf)",
     "toml": "Mall (*.toml)",
 }
+
+
+def _finished(task, timeout_s: float = PDF_TIMEOUT_S) -> bool:
+    """Wait for a .NET task and tell if it succeeded.
+
+    Never read task.Result before the task is done: pythonnet then stops every
+    Python thread, also the window's own, which the PDF needs to get finished.
+    The window froze for good that way.
+    """
+    deadline = time.monotonic() + timeout_s
+    while not task.IsCompleted:
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.05)
+    return not task.IsFaulted and not task.IsCanceled and bool(task.Result)
 
 
 def _with_attendance(meta: dict, names: list[str]) -> dict:

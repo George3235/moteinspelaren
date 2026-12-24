@@ -1,5 +1,9 @@
 # Ändringslogg
 
+## [Opublicerad] – rättningar efter första testet
+
+- Appen fryser inte längre när ett dokument sparas som PDF, till exempel medan ett möte bearbetas.
+
 ## [Opublicerad] – fas 7: Installation och första start
 
 - Guide vid första start: vad appen gör och vem som ansvarar, val av nivå, nedladdning, checklistan för GDPR och råd om kryptering av datorn. Den går att hoppa över och visa igen.

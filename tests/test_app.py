@@ -214,6 +214,31 @@ def test_export_asks_where_and_writes_the_file(meeting, tmp_path, monkeypatch):
     assert api.export(meeting.name, "anteckningar", "md") == {"avbrutet": True}
 
 
+class FakeTask:
+    """A .NET task. Reading Result too early freezes the real window, so here it fails."""
+
+    def __init__(self, polls=0, faulted=False, result=True):
+        self.polls, self.IsFaulted, self.IsCanceled = polls, faulted, False
+        self._result = result
+
+    @property
+    def IsCompleted(self):
+        self.polls -= 1
+        return self.polls < 0
+
+    @property
+    def Result(self):
+        assert self.polls < 0 and not self.IsFaulted
+        return self._result
+
+
+def test_the_pdf_is_awaited_without_blocking_the_window():
+    assert app._finished(FakeTask(polls=3))
+    assert not app._finished(FakeTask(result=False))
+    assert not app._finished(FakeTask(faulted=True))
+    assert not app._finished(FakeTask(polls=1000), timeout_s=0.1)
+
+
 def test_document_gives_markdown_for_notion(meeting):
     text = make_api().document(meeting.name, "anteckningar")["text"]
     assert text.startswith("# Anteckningar\n\n## §1")
