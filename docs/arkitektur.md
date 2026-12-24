@@ -56,7 +56,7 @@ flowchart LR
 | `downloads.py` | Läser `manifest.toml`, laddar ner, fortsätter avbrutna nedladdningar, kontrollerar SHA-256 och packar upp zip. |
 | `models.py` | Vilken nivå som är vald (`niva` i `installningar.toml`, annars den föreslagna) och `Downloader`, som laddar ner det som saknas i en bakgrundstråd med förlopp och avbryt. Raderar modeller som den valda nivån inte använder (`delete_unused`). Kontrollerar först att disken har plats. |
 | `updates.py` | Sök efter uppdatering. Läser listan över Releases på GitHub, räknar bara versioner som heter `v1.2.3` och bygger själv länken som öppnas i webbläsaren. |
-| `recording.py` | Öppnar mikrofon och datorljud (WASAPI-loopback) med PyAudioWPatch, skriver WAV-spåren, hanterar paus och byte av ljudenhet. `PyAudioBackend` byts mot en påhittad i testerna. |
+| `recording.py` | Öppnar mikrofon och datorljud (WASAPI-loopback) med PyAudioWPatch, skriver WAV-spåren, hanterar paus och byte av ljudenhet. Kollar ledigt utrymme (`DiskFullError`) och gör klart inspelningar som en krasch avbröt (`recover_interrupted`). `PyAudioBackend` byts mot en påhittad i testerna. |
 | `devices.py` | Frågar Windows (MMDevice via comtypes) vilka ljudenheter som är standard, så att ett byte märks mitt i en inspelning. |
 | `transcribe.py` | Kör `whisper-cli.exe` på varje spår (Vulkan först, CPU som reserv), läser dess JSON, filtrerar, slår ihop i tidsordning och sparar `transkript.json`. Whispers egen JSON raderas direkt, så transkriptet bara finns på ett ställe. stdout från whisper (som innehåller texten) kastas. |
 | `diarize.py` | Kör sherpa-onnx (pyannote segmentation + CAM++-röstavtryck) på varje spår och ger varje replik den talare som hörs mest under repliken. En enda röst på mikrofonen i Samtal blir "Du". Döper om talare: namnen sparas som `"namn": {"Talare 1": "Anna Ek"}` i `transkript.json`, så etiketten på varje replik ändras aldrig. |
@@ -71,7 +71,7 @@ flowchart LR
 | `templates.py` (redigeraren) | `listed`, `source`, `save`, `copy`, `delete`, `export_to` och `import_from` för egna mallar i `mallar\`. En malls id är filnamnet; namnet som visas står i filen (`namn`). Standardmallens id är reserverat, så den kan aldrig skrivas över. Allt kontrolleras innan något skrivs. |
 | `export.py` | Läser ett dokument och sparar det som Markdown (en tom rad mellan raderna, så att Notion och andra läsare inte slår ihop dem) eller Word med python-docx (rubriker, listor, tabeller, tidsstämplar i grått). PDF görs i `app.py`: sidan visar dokumentet i en dold utskriftsvy och WebView2 skriver ut den till fil med `PrintToPdfAsync`. |
 | `web/` | Sidan: `index.html`, `app.css` och `app.js`. Laddas som en lokal fil, med en Content-Security-Policy som stoppar allt utifrån. Text från möten sätts in med `textContent`, aldrig som HTML. |
-| `llm.py` | Startar `llama-server` på 127.0.0.1 med slumpad port och nyckel (Vulkan först, CPU som reserv), ställer frågor och stänger servern. |
+| `llm.py` | Startar `llama-server` på 127.0.0.1 med slumpad port och nyckel (Vulkan först, CPU som reserv), ställer frågor och stänger servern. Kraschar den på grafikkortet mitt i startas den om på processorn. |
 | `templates.py` | Läser mallar (TOML) och fyller i `anteckningar.md` och `sammanfattning.md`. |
 | `retention.py` | Raderar transkript, anteckningar och underlag 15 dagar efter mötet och skriver det i `loggar\radering.log`. Körs vid varje kommando. |
 | `filters.py` | Rena funktioner: tar bort kända påhittade rader och ekorader på mikrofonen. |

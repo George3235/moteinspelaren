@@ -7,6 +7,7 @@ Long work (recording, processing) runs on a background thread; the page asks
 for its state a few times a second.
 """
 
+import ctypes
 import logging
 import threading
 import time
@@ -34,7 +35,14 @@ from moteinspelaren import (
     transcribe,
     updates,
 )
-from moteinspelaren.recording import TICK_S, Recorder, RecordingError
+from moteinspelaren.recording import (
+    DEVICE_ERROR,
+    TICK_S,
+    DiskFullError,
+    Recorder,
+    RecordingError,
+    recover_interrupted,
+)
 from moteinspelaren.tiers import GIB, Tier, suggest_tier
 
 log = logging.getLogger(__name__)
@@ -56,6 +64,8 @@ STEP_TEXT = {
     summarize.STEP: "Skriver dokumenten",
 }
 AGENDA = "dagordning.txt"
+MUTED_LEVEL = 0.0002  # a muted or blocked microphone; a quiet room is several times louder
+MUTED_AFTER_S = 15
 
 
 class Api:
@@ -67,19 +77,25 @@ class Api:
         self._process = process
         self._recorder: Recorder | None = None
         self._levels: dict[str, float] = {}
+        self._mic_heard_at = 0.0
+        self._stopped: str | None = None  # why the app itself stopped the last recording
         self._work = {"mote": None, "text": "", "procent": None, "fel": None, "klar": True}
         self._info: hardware.Hardware | None = None
         self._downloader = models.Downloader()
         self._new_version: str | None = None
         self._window = None  # set by run(); private, so the page cannot reach it
         self._on_processed = lambda meeting_id, ok: None  # set by the tray icon
+        self._on_stopped = lambda text: None  # set by the tray icon
 
     # --- Lists ---------------------------------------------------------------
 
     def overview(self) -> dict:
         retention.purge_expired()
+        folders = _meeting_folders()
+        items = [item for item in map(_item_or_none, folders) if item]
         return {
-            "moten": [_summary_item(folder) for folder in _meeting_folders()],
+            "moten": items,
+            "olasbara": len(folders) - len(items),
             "mallar": templates.listed(),
             "niva": self._hardware()[0].label,
         }
@@ -389,10 +405,14 @@ class Api:
                 templates.load(template or None)  # a broken template should stop us now
             except templates.TemplateError as error:
                 return {"fel": str(error)}
-            folder = meetings.new_meeting(mode)
-            meta = meetings.read_meta(folder)
-            meta |= {"mall": template or None, "antal": count or None}
-            meetings.write_meta(folder, _with_attendance(meta, present or []))
+            try:
+                folder = meetings.new_meeting(mode)
+                meta = meetings.read_meta(folder)
+                meta |= {"mall": template or None, "antal": count or None}
+                meetings.write_meta(folder, _with_attendance(meta, present or []))
+            except OSError as error:
+                full = paths.is_disk_full(error)
+                return {"fel": paths.DISK_FULL if full else "Mötet gick inte att skapa på disken."}
             recorder = self._recorder_factory(folder, mode)
             try:
                 recorder.start()
@@ -404,6 +424,7 @@ class Api:
             if agenda.strip():
                 (folder / AGENDA).write_text(agenda.strip() + "\n", "utf-8")
             self._recorder = recorder
+            self._stopped, self._mic_heard_at = None, time.monotonic()
         threading.Thread(target=self._keep_recording, args=(recorder,), daemon=True).start()
         return self.recording_state()
 
@@ -411,7 +432,8 @@ class Api:
         with self._lock:
             recorder = self._recorder
             if recorder is None:
-                return {"aktiv": False, "bearbetning": dict(self._work)}
+                work = dict(self._work)
+                return {"aktiv": False, "bearbetning": work, "stoppad": self._stopped}
             return {
                 "aktiv": True,
                 "mote": recorder.folder.name,
@@ -419,6 +441,7 @@ class Api:
                 "sekunder": recorder.elapsed_s,
                 "pausad": recorder.paused,
                 "nivaer": dict(self._levels),
+                "mikrofon_tyst": time.monotonic() - self._mic_heard_at > MUTED_AFTER_S,
                 "enhetsbyten": len(recorder.device_switches),
                 "bearbetning": dict(self._work),
             }
@@ -435,7 +458,13 @@ class Api:
             recorder, self._recorder = self._recorder, None
         if recorder is None:
             return self.recording_state()
-        meta = recorder.stop()
+        try:
+            meta = recorder.stop()
+        except OSError:  # recover_interrupted() finishes it at the next start
+            return self.recording_state() | {
+                "fel": "Inspelningen gick inte att avsluta. Ljudet finns kvar. "
+                "Kontrollera att disken har plats och starta om appen."
+            }
         if meta["langd_s"] >= 1:
             self.process(recorder.folder.name)
         return self.recording_state()
@@ -480,9 +509,17 @@ class Api:
                     return
                 try:
                     self._levels = recorder.tick()
-                except OSError:
-                    log.warning("audio device failed during recording")
+                    if recorder.paused or self._levels.get("mic", 0) > MUTED_LEVEL:
+                        self._mic_heard_at = time.monotonic()
+                except DiskFullError as error:
+                    self._stopped = str(error)
+                    break
+                except Exception as error:
+                    # Never let this thread die: nothing more would be saved.
+                    log.warning("recording tick failed: %s", type(error).__name__)
             time.sleep(TICK_S)
+        self.stop()
+        self._on_stopped(self._stopped)
 
     def _hardware(self) -> tuple[Tier, bool]:
         if self._info is None:
@@ -523,7 +560,8 @@ class Api:
         except Exception as error:
             # Only the type: an error message can quote transcript text.
             log.error("processing failed: %s", type(error).__name__)
-            self._set_work(fel="Något gick fel. Ljudet finns kvar, försök igen.", klar=True)
+            text = paths.DISK_FULL if paths.is_disk_full(error) else "Något gick fel. Försök igen."
+            self._set_work(fel=f"{text} Ljudet finns kvar.", klar=True)
             self._on_processed(folder.name, False)
             return
         self._set_work(text="Klart", procent=100, klar=True)
@@ -571,11 +609,6 @@ class Api:
             self._work |= changes
 
 
-DEVICE_ERROR = (
-    "Ljudenheten gick inte att använda. Kontrollera att mikrofon och högtalare är anslutna."
-)
-
-
 FILE_TYPES = {
     "md": "Markdown (*.md)",
     "docx": "Word-dokument (*.docx)",
@@ -601,7 +634,9 @@ def _user_errors(action) -> dict:
         transcribe.TranscribeError,
     ) as error:
         return {"fel": str(error)}
-    except OSError:
+    except OSError as error:
+        if paths.is_disk_full(error):
+            return {"fel": paths.DISK_FULL}
         return {"fel": "Filen gick inte att läsa eller spara. Är den öppen i ett annat program?"}
 
 
@@ -618,6 +653,15 @@ def _disk_gb(files: list[Path]) -> float:
     """At least 0.1 when there is anything, so a small leftover does not read as 0,0 GB."""
     size = sum(f.stat().st_size for f in files)
     return max(round(size / GIB, 1), 0.1) if size else 0
+
+
+def _item_or_none(folder: Path) -> dict | None:
+    """One damaged meta.json must not make every other meeting unreachable."""
+    try:
+        return _summary_item(folder)
+    except (OSError, ValueError, KeyError, TypeError):
+        log.warning("could not read the meeting %s", folder.name)
+        return None
 
 
 def _summary_item(folder: Path) -> dict:
@@ -647,8 +691,29 @@ def _read(path: Path) -> str:
 
 def run() -> None:
     """Open the window. Blocks until it is closed."""
-    import webview  # only the window needs it; tests and the CLI do not
+    try:
+        _open_window()
+    except Exception as error:
+        # Started from a shortcut there is no console, so the user would see nothing at all.
+        log.error("the window failed: %s", type(error).__name__)
+        _message_box("Mötesinspelaren kunde inte starta. Starta om datorn och försök igen.")
 
+
+def _message_box(text: str) -> None:
+    ctypes.windll.user32.MessageBoxW(None, text, "Mötesinspelaren", 0x10)  # MB_ICONERROR
+
+
+def _open_window() -> None:
+    import webview  # only the window needs it; tests and the CLI do not
+    from webview.platforms import winforms
+
+    if not winforms.is_chromium:  # pywebview would else show the page in Internet Explorer
+        _message_box(
+            "Microsoft Edge WebView2 saknas. Appen behöver det för att visa sitt fönster. "
+            "Installera om Mötesinspelaren, eller hämta WebView2 Runtime från Microsoft."
+        )
+        return
+    recover_interrupted()
     children.end_with_this_process()  # llama-server and whisper end with the app
     api = Api()
     api._window = webview.create_window(

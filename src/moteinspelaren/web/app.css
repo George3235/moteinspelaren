@@ -836,4 +836,5 @@ body:has(#view-guide:not([hidden])) .sidebar { visibility: hidden; }
 .unused { margin-top: 20px; }
 .update { margin: 16px 0 20px; }
 .update .primary { margin-top: 12px; }
+#switch-note { margin-inline: auto; }
 .path { overflow-wrap: anywhere; }

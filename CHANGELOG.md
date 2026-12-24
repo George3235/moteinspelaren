@@ -8,6 +8,12 @@
 - Knappen Radera modeller som inte används i Inställningar tar bort modeller från andra nivåer, efter en fråga.
 - Nedladdningen visar hur långt den har kommit, går att avbryta och fortsätter där den slutade. Appen säger till i förväg om disken är för full.
 - Nytt möte visar en påminnelse så länge modellerna saknas. Det går att spela in ändå.
+- Appen säger till före inspelningen om disken är för full, och stoppar och sparar om den blir full under mötet.
+- En inspelning som avbröts av en krasch eller ett strömavbrott går att bearbeta nästa gång appen startar.
+- Varning när mikrofonen är helt tyst.
+- Kraschar grafikkortet under dokumentskrivningen fortsätter arbetet på processorn.
+- Orsaken till att bearbetningen stannade står kvar i mötet, tillsammans med Försök igen.
+- Tydliga meddelanden när WebView2 saknas, när appen inte kan starta och när ett möte är skadat på disken.
 - Felmeddelandena hänvisar till Inställningar i stället för till kommandon.
 
 ## [Opublicerad] – fas 6: Fönstret (första utkast)

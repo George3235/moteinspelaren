@@ -18,6 +18,11 @@ from moteinspelaren import paths
 from moteinspelaren.tiers import Tier
 
 CHUNK = 1024 * 1024
+# For steps that fail when the computer is too small or something blocks the programs.
+TRY_THIS = (
+    "Ljudet finns kvar. Stäng andra program och försök igen, "
+    "eller välj en lägre nivå i Inställningar."
+)
 INTERRUPTED = (
     "Nedladdningen avbröts. Kontrollera internet och försök igen, "
     "så fortsätter den där den slutade."
@@ -145,6 +150,7 @@ def _fetch(url: str, part: Path, total: int, progress: Progress | None) -> None:
                     if progress:
                         progress(done, total)
     except OSError as error:
-        raise DownloadError(INTERRUPTED) from error
+        full = paths.is_disk_full(error)
+        raise DownloadError(paths.DISK_FULL if full else INTERRUPTED) from error
     if done < total:  # the connection closed early; keep the part and continue later
         raise DownloadError(INTERRUPTED)

@@ -51,3 +51,32 @@ def test_two_bad_answers_give_a_swedish_error(monkeypatch):
 def test_the_server_only_listens_on_this_computer():
     port = llm._free_port()
     assert 1024 < port < 65536
+
+
+def test_a_graphics_card_that_fails_halfway_is_replaced_by_the_cpu(monkeypatch):
+    good = {"finish_reason": "stop", "message": {"content": '{"a": 2}'}}
+    server, _ = server_answering(monkeypatch, good)
+    answering = llm.urllib.request.urlopen
+    server.on_gpu = True
+    started = []
+
+    def urlopen(request, timeout):
+        if server.on_gpu:
+            raise ConnectionResetError
+        return answering(request, timeout)
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(llm, "server_exe", lambda gpu: "gpu" if gpu else "cpu")
+    monkeypatch.setattr(server, "_start", lambda exe, gpu_layers: started.append(exe) or True)
+    assert server.ask("s", "u", {}) == {"a": 2}
+    assert started == ["cpu"]
+
+
+def test_a_blocked_program_gives_advice_instead_of_a_crash(monkeypatch, tmp_path):
+    def blocked(*args, **kwargs):
+        raise PermissionError("blocked")
+
+    monkeypatch.setattr(llm.subprocess, "Popen", blocked)
+    monkeypatch.setattr(llm, "server_exe", lambda gpu: tmp_path / "llama-server.exe")
+    with pytest.raises(llm.LlmError, match="lägre nivå"):
+        llm.LlmServer(tmp_path / "model.gguf", gpu=True).__enter__()

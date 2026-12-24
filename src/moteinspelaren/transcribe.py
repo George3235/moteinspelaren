@@ -86,16 +86,20 @@ def run_whisper(exe: Path, model: Path, wav: Path, out: Path, progress) -> bool:
     args += ["-t", str(min(os.cpu_count() or 4, 8))]
     args += ["-ojf", "-of", rel(out.with_suffix("")), "-np", "-pp"]  # -ojf: token times
     # stdout carries the transcript text, so it is thrown away and never logged.
-    process = subprocess.Popen(
-        args,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        creationflags=subprocess.CREATE_NO_WINDOW,
-        cwd=root,
-    )
+    try:
+        process = subprocess.Popen(
+            args,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            creationflags=subprocess.CREATE_NO_WINDOW,
+            cwd=root,
+        )
+    except OSError as error:  # e.g. stopped by an antivirus program
+        log.warning("whisper-cli did not start (%s)", type(error).__name__)
+        return False
     try:
         for line in process.stderr:
             if match := re.search(r"progress = (\d+)%", line):
@@ -195,7 +199,7 @@ def _transcribe_track(wav, track, model, gpu, progress, run) -> list[Segment]:
             if not gpu:
                 log.warning("Vulkan build failed on track %s; falling back to CPU", track)
         if not gpu and not run(whisper_exe(False), model, wav, out, report):
-            raise TranscribeError("Transkriberingen misslyckades. Ljudet finns kvar, försök igen.")
+            raise TranscribeError(f"Transkriberingen misslyckades. {downloads.TRY_THIS}")
         return read_segments(out, track)
     finally:
         out.unlink(missing_ok=True)  # holds transcript text; transkript.json is the only copy
@@ -214,8 +218,11 @@ def _save(folder: Path, model: str, segments: list[Segment]) -> None:
 def read_transcript(folder: Path) -> dict:
     path = folder / TRANSCRIPT
     if not path.exists():
-        raise TranscribeError("Mötet har inget transkript än. Kör: moteinspelaren transcribe")
-    return json.loads(path.read_text("utf-8"))
+        raise TranscribeError("Mötet har inget transkript än.")
+    try:
+        return json.loads(path.read_text("utf-8"))
+    except ValueError:  # its text can quote the transcript, so it isn't kept
+        raise TranscribeError("Transkriptet går inte att läsa. Filen är skadad.") from None
 
 
 def write_transcript(folder: Path, data: dict) -> None:

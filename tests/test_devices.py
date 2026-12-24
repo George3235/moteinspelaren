@@ -1,3 +1,4 @@
+import comtypes
 import pytest
 
 from moteinspelaren import devices
@@ -13,3 +14,12 @@ def test_reads_default_devices_from_windows():
 
 def test_physical_meeting_asks_only_for_mic():
     assert set(devices.default_device_ids("fysiskt")) == {"mic"}
+
+
+def test_a_windows_audio_error_becomes_an_oserror(monkeypatch):
+    def fail(flow):
+        raise comtypes.COMError(-1, "audio service", None)
+
+    monkeypatch.setattr(devices, "default_device_id", fail)
+    with pytest.raises(OSError):
+        devices.default_device_ids("samtal")

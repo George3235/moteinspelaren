@@ -77,7 +77,7 @@ def test_failure_keeps_audio_and_marks_the_step():
 def test_without_a_transcript_the_user_is_told_to_transcribe():
     folder = meetings.new_meeting("fysiskt")
     meetings.write_meta(folder, meetings.read_meta(folder) | {"status": "inspelad"})
-    with pytest.raises(diarize.DiarizeError, match="transcribe"):
+    with pytest.raises(diarize.DiarizeError, match="transkript"):
         diarize.diarize_meeting(folder, find=lambda *a: [])
 
 

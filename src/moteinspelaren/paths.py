@@ -4,6 +4,7 @@ Everything lives under %LOCALAPPDATA%\\Moteinspelaren, which other Windows
 accounts cannot read. Folder names are Swedish because users may open them.
 """
 
+import errno
 import os
 from pathlib import Path
 
@@ -24,3 +25,10 @@ def models_dir() -> Path:
 
 def bin_dir() -> Path:
     return data_dir() / "bin"
+
+
+DISK_FULL = "Disken är full. Frigör plats och försök igen."
+
+
+def is_disk_full(error: BaseException) -> bool:
+    return isinstance(error, OSError) and error.errno == errno.ENOSPC

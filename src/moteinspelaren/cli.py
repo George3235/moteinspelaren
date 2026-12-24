@@ -24,7 +24,7 @@ from moteinspelaren import (
     templates,
     transcribe,
 )
-from moteinspelaren.recording import TICK_S, Recorder, RecordingError
+from moteinspelaren.recording import DEVICE_ERROR, TICK_S, Recorder, RecordingError
 from moteinspelaren.tiers import GIB, Tier, suggest_tier
 
 # Commands that later phases fill in: name -> (help text, phase).
@@ -233,6 +233,8 @@ def record_command(mode: str, template_name: str | None = None, count: int | Non
         _record_until_stopped(recorder)
     except KeyboardInterrupt:
         pass
+    except RecordingError as error:
+        print(f"\n\n{error}")
     except OSError:
         print(f"\n\n{DEVICE_ERROR} Det som hann spelas in är sparat.")
     finally:
@@ -246,11 +248,6 @@ def record_command(mode: str, template_name: str | None = None, count: int | Non
     # The chain starts at Stop (PLAN.md); Ctrl+C stops it and the audio stays.
     print("\nBearbetningen startar. Ctrl+C avbryter; ljudet finns kvar och kan bearbetas senare.")
     return process_command(folder.name, template_name, None, False, None)
-
-
-DEVICE_ERROR = (
-    "Ljudenheten gick inte att använda. Kontrollera att mikrofon och högtalare är anslutna."
-)
 
 
 def _record_until_stopped(recorder: Recorder) -> None:

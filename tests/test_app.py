@@ -1,3 +1,4 @@
+import errno
 import json
 import threading
 import time
@@ -7,7 +8,7 @@ import pytest
 
 from moteinspelaren import app, meetings, paths, templates, transcribe
 from moteinspelaren.hardware import Hardware
-from moteinspelaren.recording import RecordingError
+from moteinspelaren.recording import DiskFullError, RecordingError
 from moteinspelaren.tiers import GIB
 
 
@@ -379,3 +380,71 @@ def test_update_page_opens_only_after_a_newer_version_was_found(monkeypatch):
     assert api.check_update() == {"ny": "9.0.0"}
     api.open_update_page()
     assert opened == ["https://github.com/George3235/moteinspelaren/releases/tag/v9.0.0"]
+
+
+def test_the_app_stops_by_itself_when_the_disk_is_full():
+    class FullDisk(FakeRecorder):
+        def tick(self):
+            raise DiskFullError
+
+    api = make_api(recorder=FullDisk)
+    told = []
+    api._on_stopped = told.append
+    api.start_recording("fysiskt", "", None)
+    for _ in range(200):
+        if told:
+            break
+        time.sleep(0.01)
+    state = api.recording_state()
+    assert not state["aktiv"] and "disken är full" in state["stoppad"]
+    assert told == [state["stoppad"]]
+    assert state["bearbetning"]["mote"]  # what was recorded is processed as usual
+
+
+def test_the_recording_survives_an_unexpected_audio_error():
+    class Flaky(FakeRecorder):
+        ticks = 0
+
+        def tick(self):
+            Flaky.ticks += 1
+            if Flaky.ticks == 1:
+                raise RuntimeError("COM")
+            return {"mic": 0.1}
+
+    api = make_api(recorder=Flaky)
+    api.start_recording("fysiskt", "", None)
+    for _ in range(200):
+        if api.recording_state()["nivaer"]:
+            break
+        time.sleep(0.01)
+    assert api.recording_state()["nivaer"] == {"mic": 0.1}
+    api.stop()
+
+
+def test_a_silent_microphone_is_pointed_out(monkeypatch):
+    monkeypatch.setattr(app, "MUTED_AFTER_S", 0.05)
+
+    class Muted(FakeRecorder):
+        def tick(self):
+            return {"mic": 0.0, "system": 0.5}
+
+    api = make_api(recorder=Muted)
+    assert api.start_recording("samtal", "", None)["mikrofon_tyst"] is False
+    time.sleep(0.2)
+    assert api.recording_state()["mikrofon_tyst"] is True
+    api.stop()
+
+
+def test_a_damaged_meeting_does_not_hide_the_others(meeting):
+    broken = meetings.meetings_dir() / "2026-01-01_1200"
+    broken.mkdir()
+    (broken / "meta.json").write_text("", "utf-8")
+    overview = make_api().overview()
+    assert [m["id"] for m in overview["moten"]] == [meeting.name]
+    assert overview["olasbara"] == 1
+
+
+def test_a_full_disk_during_processing_is_said_in_plain_swedish(meeting):
+    api = make_api(FakeProcess(OSError(errno.ENOSPC, "No space left on device")))
+    api.process(meeting.name)
+    assert wait_until_done(api)["fel"].startswith("Disken är full.")

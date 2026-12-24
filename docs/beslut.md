@@ -169,3 +169,7 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-21 | Fönstret kontrollerar storleken på modellerna, inte hela kontrollsumman, när det visar vad som finns | SHA-256 på flera GB tar för lång tid varje gång. Summan kontrolleras alltid vid nedladdningen |
 | 2026-12-24 | Modeller från en nivå man bytt bort ligger kvar tills användaren trycker på "Radera modeller som inte används" i Inställningar. Appen frågar först och raderar bara filer som står i manifestet | George valde det. Inget försvinner av misstag, och modellerna går att ladda ner igen |
 | 2026-12-24 | Appens versioner på GitHub ska heta `v1.2.3`. Andra Releases (whisper-byggena) och förhandsversioner räknas inte | Samma repo har redan Releases med whisper.cpp, så "senaste release" kan peka på fel sak |
+| 2026-12-24 | Inspelningen kräver 1 GB ledigt för att starta och stoppas av appen själv när det är mindre än 0,2 GB kvar. Det inspelade sparas och bearbetas | Utan stoppet såg appen ut att spela in fast inget sparades |
+| 2026-12-24 | Inspelningar som avbröts av en krasch görs klara när appen startar, så att de går att bearbeta | De fastnade annars på "spelas in just nu" för alltid |
+| 2026-12-24 | Slutar språkmodellen svara på grafikkortet körs resten på processorn | Försök igen hade misslyckats på samma sätt igen |
+| 2026-12-24 | Är mikrofonen helt tyst i 15 sekunder säger appen till. Inspelningen fortsätter | En avstängd mikrofon märks annars först efter mötet |

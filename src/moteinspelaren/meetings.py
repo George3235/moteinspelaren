@@ -4,6 +4,7 @@ meta.json keys are Swedish because users may open the file.
 """
 
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -49,7 +50,10 @@ def read_meta(folder: Path) -> dict:
 def write_meta(folder: Path, meta: dict) -> None:
     # Write to a temp file first so a crash never leaves half a meta.json.
     temp = folder / "meta.json.tmp"
-    temp.write_text(json.dumps(meta, ensure_ascii=False, indent=2), "utf-8")
+    with open(temp, "w", encoding="utf-8") as file:
+        file.write(json.dumps(meta, ensure_ascii=False, indent=2))
+        file.flush()
+        os.fsync(file.fileno())  # after a power cut the renamed file could else be empty
     temp.replace(folder / "meta.json")
 
 

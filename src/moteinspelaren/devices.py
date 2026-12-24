@@ -62,8 +62,14 @@ def default_device_id(flow: int) -> str | None:
 
 
 def default_device_ids(mode: str) -> dict[str, str | None]:
-    """Default device per track: the microphone, and in call mode the playback device."""
-    ids = {"mic": default_device_id(CAPTURE)}
-    if mode == "samtal":
-        ids["system"] = default_device_id(RENDER)
-    return ids
+    """Default device per track: the microphone, and in call mode the playback device.
+
+    Raises OSError when Windows cannot answer, e.g. while its audio service restarts.
+    """
+    try:
+        ids = {"mic": default_device_id(CAPTURE)}
+        if mode == "samtal":
+            ids["system"] = default_device_id(RENDER)
+        return ids
+    except comtypes.COMError as error:  # not an OSError, so callers would miss it
+        raise OSError("Windows audio did not answer") from error

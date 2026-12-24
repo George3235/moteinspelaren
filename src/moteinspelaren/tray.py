@@ -69,6 +69,7 @@ class Tray:
         self.form.Invoke(Action(self._build))
         self.window.events.closing += self._closing
         self.api._on_processed = self._processed
+        self.api._on_stopped = self.notify
         threading.Thread(target=self._hotkey_loop, daemon=True).start()
 
     # --- Built on the window's own thread --------------------------------------

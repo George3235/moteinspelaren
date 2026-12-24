@@ -21,6 +21,8 @@ const TRACK_NAMES = { mic: "Mikrofon", system: "Datorljud" };
 const MONTHS = ["jan", "feb", "mars", "april", "maj", "juni", "juli", "aug", "sep", "okt", "nov", "dec"];
 
 window.addEventListener("pywebviewready", start);
+// A bug or a file Windows would not give us: say so, instead of a button that does nothing.
+window.addEventListener("unhandledrejection", () => flash("Något gick fel. Försök igen, eller starta om appen."));
 
 async function start() {
   bindRecordView();
@@ -56,6 +58,12 @@ async function refreshList() {
   fillTemplates(data.mallar);
   const list = $("meeting-list");
   list.replaceChildren();
+  hide("unreadable");
+  if (data.olasbara) {
+    show("unreadable", data.olasbara === 1
+      ? "Ett möte går inte att läsa. Filen meta.json är skadad."
+      : `${data.olasbara} möten går inte att läsa. Filen meta.json är skadad.`);
+  }
   if (!data.moten.length) {
     list.append(el("li", "empty-list", "Inga möten än."));
     return;
@@ -175,8 +183,12 @@ async function startRecording() {
   const mode = document.querySelector('input[name="mode"]:checked').value;
   const count = Number.parseInt($("count").value, 10) || null;
   const present = [...$("record-present").querySelectorAll(":checked")].map((box) => box.value);
-  const result = await api().start_recording(mode, $("template").value, count, present, $("agenda").value);
-  button.disabled = false;
+  let result;
+  try {
+    result = await api().start_recording(mode, $("template").value, count, present, $("agenda").value);
+  } finally {
+    button.disabled = false;
+  }
   if (result.fel) {
     show("record-error", result.fel);
     return result;
@@ -205,7 +217,11 @@ function showRecording(current) {
 }
 
 function updateRecording(current) {
-  if (!current.aktiv) return;
+  if (!current.aktiv) {
+    // The app stopped by itself (full disk); a press on Stoppa is handled in stopRecording.
+    if (state.recording && current.stoppad) recordingEnded(current);
+    return;
+  }
   const box = $("recording");
   box.toggleAttribute("data-paused", current.pausad);
   $("recording-label").textContent = current.pausad ? "Pausad" : "Spelar in";
@@ -215,9 +231,15 @@ function updateRecording(current) {
   pause.querySelector("use").setAttribute("href", current.pausad ? "#i-play" : "#i-pause");
   $("sensitive").disabled = current.pausad;
   drawLevels(current.nivaer, current.pausad);
+  let text = "";
+  if (current.mikrofon_tyst) {
+    text = "Mikrofonen är helt tyst. Kontrollera att den inte är avstängd på headsetet eller i Windows.";
+  } else if (current.enhetsbyten) {
+    text = "Ljudenheten byttes. Inspelningen fortsätter från den nya enheten.";
+  }
   const note = $("switch-note");
-  note.hidden = !current.enhetsbyten;
-  note.textContent = current.enhetsbyten ? "Ljudenheten byttes. Inspelningen fortsätter från den nya enheten." : "";
+  note.classList.toggle("error", Boolean(current.mikrofon_tyst));
+  if (note.textContent !== text) note.textContent = text; // read aloud once, not 4 times a second
 }
 
 function drawLevels(levels, paused) {
@@ -240,8 +262,16 @@ function drawLevels(levels, paused) {
 
 async function stopRecording() {
   $("stop").disabled = true;
-  const result = await api().stop();
-  $("stop").disabled = false;
+  try {
+    await recordingEnded(await api().stop());
+  } finally {
+    $("stop").disabled = false;
+  }
+}
+
+async function recordingEnded(result) {
+  if (!state.recording) return;
+  state.recordingId = null; // from now on it may be offered Försök igen
   clearInterval(state.timers.record);
   state.timers.record = 0;
   state.recording = false;
@@ -249,8 +279,12 @@ async function stopRecording() {
   $("agenda").value = "";
   drawRecordAttendance();
   const work = result.bearbetning;
+  if (result.stoppad) state.stopNote = { id: work.mote, text: result.stoppad };
   await refreshList();
-  if (work && !work.klar) {
+  if (result.fel) {
+    showRecordView();
+    show("record-error", result.fel);
+  } else if (work && !work.klar) {
     await openMeeting(work.mote);
     followProcessing(work.mote);
   } else {
@@ -270,6 +304,7 @@ function followProcessing(id) {
     if (work.klar) {
       clearInterval(state.timers.process);
       state.processingId = null;
+      state.workError = work.fel ? { id: work.mote, text: work.fel } : null;
       await refreshList();
       if (state.view === work.mote) await openMeeting(work.mote, true);
       flash(work.fel ? "Bearbetningen stannade. Ljudet finns kvar." : "Dokumenten är klara.");
@@ -316,6 +351,8 @@ async function openMeeting(id, keepTab = false) {
   showView("meeting");
   $("meeting-title").textContent = `Styrelsemöte ${longDate(meeting.datum)}`;
   drawMeta(meeting);
+  if (state.stopNote?.id === id) show("stop-note", state.stopNote.text);
+  else hide("stop-note");
   renderDoc($("summary"), meeting.sammanfattning, "Sammanfattningen skrivs när mötet har bearbetats.");
   renderDoc($("notes"), meeting.anteckningar, meeting.klar
     ? "Anteckningarna är raderade. Sammanfattningen finns kvar."
@@ -336,7 +373,8 @@ async function openMeeting(id, keepTab = false) {
   $("processing").hidden = !busy && !stopped;
   if (!busy && stopped) {
     // A failed step, or work cut off when the app closed: both continue with Försök igen.
-    const text = failedStep(meeting)
+    // The exact reason is only known until the app closes.
+    const text = state.workError?.id === id ? state.workError.text : failedStep(meeting)
       ? "Ett steg misslyckades. Ljudet finns kvar."
       : "Bearbetningen blev inte klar, till exempel för att appen stängdes. Ljudet finns kvar.";
     drawProcessing({ mote: id, klar: true, fel: text, text: "" });

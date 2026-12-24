@@ -212,12 +212,12 @@ def rename(folder: Path, old: str, new: str) -> None:
     data = transcribe.read_transcript(folder)
     shown = speakers(data)
     if not shown:
-        raise DiarizeError("Mötet har inga talare än. Kör: moteinspelaren diarize")
+        raise DiarizeError("Mötet har inga talare än.")
     # By label, or by name: one person split into two speakers may share a name.
     labels = [old] if old in shown else [k for k, v in shown.items() if v == old]
     if not labels or not new.strip():
         # No names in error messages (see CLAUDE.md), only a hint where to look.
-        raise DiarizeError("Hittade ingen sådan talare. Kör: moteinspelaren rename")
+        raise DiarizeError("Hittade ingen sådan talare.")
     if new.strip() in shown or new.strip() == YOU:
         raise DiarizeError("Det namnet är redan en talares etikett. Välj ett annat namn.")
     for label in labels:

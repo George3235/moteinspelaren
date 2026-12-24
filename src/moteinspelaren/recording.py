@@ -8,6 +8,7 @@ device delivers nothing or the user switches headphones mid-meeting.
 import contextlib
 import os
 import queue
+import shutil
 import struct
 import time
 from pathlib import Path
@@ -15,17 +16,32 @@ from pathlib import Path
 import numpy as np
 import pyaudiowpatch as pyaudio
 
-from moteinspelaren import audio, devices, meetings
+from moteinspelaren import audio, devices, meetings, paths
+from moteinspelaren.tiers import GIB
 
 TICK_S = 0.1
 TOLERANCE = audio.RATE // 20  # 50 ms per track, so two tracks stay within 0.1 s
 DEVICE_CHECK_S = 1.0  # a headphone switch may lose at most about this much sound
 HEADER_EVERY = 10 * audio.RATE
+HEADER_BYTES = 44
 TRACK_FILES = {"mic": "mic.wav", "system": "system.wav"}
+START_FREE = GIB  # a two-hour call takes about 0.5 GB
+STOP_FREE = GIB // 5  # enough left to finish the files and write the documents
+DEVICE_ERROR = (
+    "Ljudenheten gick inte att använda. Kontrollera att mikrofon och högtalare är anslutna, "
+    "och att appar får använda mikrofonen i Windows inställningar för sekretess."
+)
 
 
 class RecordingError(Exception):
     """A problem the user can fix, with a message in Swedish."""
+
+
+class DiskFullError(RecordingError):
+    """The recording must stop now, while there is room to save it properly."""
+
+    def __init__(self):
+        super().__init__("Inspelningen stoppades för att disken är full. Det inspelade är sparat.")
 
 
 class Track:
@@ -52,19 +68,21 @@ class Track:
         self.file.close()
 
     def _write_header(self) -> None:
-        size = self.written * 2
-        rate = audio.RATE
-        header = struct.pack(
-            "<4sI4s4sIHHIIHH4sI",
-            *(b"RIFF", 36 + size, b"WAVE", b"fmt ", 16, 1, 1, rate, rate * 2, 2, 16),
-            *(b"data", size),
-        )
         self.file.seek(0)
-        self.file.write(header)
+        self.file.write(_wav_header(self.written))
         self.file.seek(0, os.SEEK_END)
         self.file.flush()
         os.fsync(self.file.fileno())
         self._header_written_at = self.written
+
+
+def _wav_header(samples: int) -> bytes:
+    size, rate = samples * 2, audio.RATE
+    return struct.pack(
+        "<4sI4s4sIHHIIHH4sI",
+        *(b"RIFF", 36 + size, b"WAVE", b"fmt ", 16, 1, 1, rate, rate * 2, 2, 16),
+        *(b"data", size),
+    )
 
 
 class Source:
@@ -91,7 +109,10 @@ class Source:
 
     @property
     def alive(self) -> bool:
-        return self.stream.is_active()
+        try:
+            return self.stream.is_active()
+        except OSError:  # the device is gone
+            return False
 
     def read(self) -> np.ndarray:
         """Everything queued since the last read, as 16 kHz mono."""
@@ -190,6 +211,7 @@ class Recorder:
         self._recorded_s = 0.0  # recorded time before the latest start/resume
         self._running_since = 0.0
         self._last_device_check = 0.0
+        self._last_disk_check = 0.0
         self._device_ids: dict[str, str | None] = {}
         # Recorded seconds at every device switch, shown to the user (names left out:
         # a device can be called "Annas AirPods").
@@ -201,6 +223,10 @@ class Recorder:
         return self._recorded_s + running
 
     def start(self) -> None:
+        if self._free_bytes() < START_FREE:
+            raise RecordingError(
+                "Det finns för lite plats på disken. Frigör minst 1 GB och försök igen."
+            )
         self._open_sources()
         try:
             self.tracks = {name: Track(self.folder / TRACK_FILES[name]) for name in self.sources}
@@ -210,7 +236,14 @@ class Recorder:
         self._running_since = self._last_device_check = self.clock()
 
     def tick(self) -> dict[str, float]:
-        """Move queued audio into the tracks. Returns a 0–1 level per track."""
+        """Move queued audio into the tracks. Returns a 0–1 level per track.
+
+        Raises DiskFullError when the disk is almost full; the caller must then stop.
+        """
+        if self.clock() - self._last_disk_check >= DEVICE_CHECK_S:
+            self._last_disk_check = self.clock()
+            if self._free_bytes() < STOP_FREE:
+                raise DiskFullError
         if not self.paused and self.clock() - self._last_device_check >= DEVICE_CHECK_S:
             self._reopen_if_devices_changed()
         target = round(self.elapsed_s * audio.RATE)
@@ -220,7 +253,12 @@ class Recorder:
             if self.paused:
                 continue  # audio during a pause is thrown away
             track = self.tracks[name]
-            track.append(audio.fit_to_clock(track.written, samples, target, TOLERANCE))
+            try:
+                track.append(audio.fit_to_clock(track.written, samples, target, TOLERANCE))
+            except OSError as error:
+                if paths.is_disk_full(error):
+                    raise DiskFullError from None
+                raise
             levels[name] = audio.level(samples)
         return levels
 
@@ -248,18 +286,23 @@ class Recorder:
 
     def stop(self) -> dict:
         """Always finishes the files, even after a device error, so no audio is lost."""
-        with contextlib.suppress(OSError):
+        with contextlib.suppress(OSError, RecordingError):
             self.tick()
         target = round(self.elapsed_s * audio.RATE)
         for track in self.tracks.values():
-            track.append(np.zeros(max(0, target - track.written), np.int16))
-            track.close()
+            # On a full disk the header from the last 10 s still describes a whole file.
+            with contextlib.suppress(OSError):
+                track.append(np.zeros(max(0, target - track.written), np.int16))
+                track.close()
         self.backend.close(self.sources)
         meta = meetings.read_meta(self.folder)
         meta["langd_s"] = round(target / audio.RATE, 1)
         meta["status"] = "inspelad"
         meetings.write_meta(self.folder, meta)
         return meta
+
+    def _free_bytes(self) -> int:
+        return shutil.disk_usage(self.folder).free
 
     def _open_sources(self) -> None:
         self._device_ids = self.backend.default_ids(self.mode)
@@ -282,3 +325,32 @@ class Recorder:
             self._device_ids = {}
             return
         self.device_switches.append(self.elapsed_s)
+
+
+def recover_interrupted() -> None:
+    """Finish recordings that a crash or power cut left as "spelar in".
+
+    Without this they could never be processed. Called when the app starts.
+    """
+    if not meetings.meetings_dir().exists():
+        return
+    for folder in meetings.meetings_dir().iterdir():
+        with contextlib.suppress(OSError, ValueError):
+            meta = meetings.read_meta(folder)
+            if meta.get("status") != "spelar in":
+                continue
+            wavs = [folder / n for n in TRACK_FILES.values() if (folder / n).exists()]
+            samples = [_repair(wav) for wav in wavs]
+            meta["langd_s"] = round(max(samples, default=0) / audio.RATE, 1)
+            meetings.write_meta(folder, meta | {"status": "inspelad"})
+
+
+def _repair(wav: Path) -> int:
+    """Make the header match the file. Returns the number of samples."""
+    # Windows refuses to rename a file another process is writing, so a recording
+    # that is running (the CLI) raises OSError here and is left alone.
+    wav.rename(wav.with_suffix(".tmp")).rename(wav)
+    samples = max(0, wav.stat().st_size - HEADER_BYTES) // 2
+    with open(wav, "r+b") as file:
+        file.write(_wav_header(samples))
+    return samples

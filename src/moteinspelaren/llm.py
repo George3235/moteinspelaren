@@ -48,6 +48,7 @@ class LlmServer:
 
     def __init__(self, model: Path, gpu: bool):
         self.model, self.gpu = model, gpu
+        self.on_gpu = False  # which build is running now
         self.process: subprocess.Popen | None = None
         self.url, self.key = "", ""
 
@@ -55,13 +56,18 @@ class LlmServer:
         if self.gpu:
             try:
                 if self._start(server_exe(True), gpu_layers=999):
+                    self.on_gpu = True
                     return self
             except LlmError:  # the Vulkan build isn't installed
                 pass
             log.warning("llama-server (Vulkan) did not start; falling back to CPU")
-        if not self._start(server_exe(False), gpu_layers=0):
-            raise LlmError("Språkmodellen kunde inte starta. Ljudet finns kvar, försök igen.")
+        self._start_on_cpu()
         return self
+
+    def _start_on_cpu(self) -> None:
+        self.on_gpu = False
+        if not self._start(server_exe(False), gpu_layers=0):
+            raise LlmError(f"Språkmodellen kunde inte starta. {downloads.TRY_THIS}")
 
     def __exit__(self, *exc) -> None:
         self._stop()
@@ -75,15 +81,19 @@ class LlmServer:
         args += ["-c", str(CONTEXT_TOKENS), "-ngl", str(gpu_layers), "-np", "1"]
         args += ["-t", str(min(os.cpu_count() or 4, 8)), "--no-webui", "--offline"]
         # Its output can contain the prompt, which is transcript text; never kept.
-        self.process = subprocess.Popen(
-            args,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-            cwd=root,
-            # In the environment, not argv: other programs can read the process list.
-            env=os.environ | {"LLAMA_API_KEY": self.key},
-        )
+        try:
+            self.process = subprocess.Popen(
+                args,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+                cwd=root,
+                # In the environment, not argv: other programs can read the process list.
+                env=os.environ | {"LLAMA_API_KEY": self.key},
+            )
+        except OSError as error:  # e.g. stopped by an antivirus program
+            log.warning("llama-server did not start (%s)", type(error).__name__)
+            return False
         deadline = time.monotonic() + START_TIMEOUT_S
         while time.monotonic() < deadline and self.process.poll() is None:
             if self._healthy():
@@ -149,11 +159,15 @@ class LlmServer:
             return json.loads(choice["message"]["content"])
         except (ValueError, KeyError, IndexError):
             return None  # not valid JSON; the exception text could quote it, so it isn't kept
-        except (urllib.error.URLError, OSError):
+        except (urllib.error.URLError, OSError) as error:
             log.warning("llama-server did not answer")
-            raise LlmError(
-                "Språkmodellen gav inget svar. Ljudet finns kvar, försök igen."
-            ) from None
+            # The graphics card can fail halfway (driver crash, out of memory). A new
+            # try would fail the same way, so the rest runs on the CPU.
+            if self.on_gpu and getattr(error, "code", 500) >= 500:
+                self._stop()
+                self._start_on_cpu()
+                return self._ask_once(system, user, schema, temperature)
+            raise LlmError(f"Språkmodellen gav inget svar. {downloads.TRY_THIS}") from None
 
 
 def _free_port() -> int:

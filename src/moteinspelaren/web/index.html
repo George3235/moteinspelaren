@@ -51,6 +51,7 @@
       </button>
       <h2 class="list-heading">Möten</h2>
       <ul class="meeting-list" id="meeting-list"></ul>
+      <p class="empty-list" id="unreadable" hidden></p>
       <p class="sidebar-note">Allt stannar på den här datorn.</p>
     </aside>
 
@@ -118,7 +119,7 @@
               <svg class="icon"><use href="#i-lock"/></svg>Känslig punkt</button>
             <button type="button" class="danger" id="stop"><svg class="icon"><use href="#i-stop"/></svg>Stoppa</button>
           </div>
-          <p class="hint" id="switch-note" hidden></p>
+          <p class="hint" id="switch-note" role="status"></p>
         </div>
       </section>
 
@@ -151,6 +152,7 @@
         </header>
         <p class="export-note" id="export-note" role="status" hidden></p>
 
+        <p class="error" id="stop-note" role="alert" hidden></p>
         <div class="processing" id="processing" hidden>
           <div class="processing-row">
             <span id="processing-text">Bearbetar</span>

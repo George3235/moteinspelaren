@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -155,4 +157,48 @@ def test_crash_keeps_audio_readable(setup):
         backend.opened[0]["mic"].give(1.0)
         recorder.tick()
     assert wav_seconds(folder / "mic.wav") >= 10.0
+    recorder.stop()
+
+
+def free_disk(monkeypatch, size):
+    monkeypatch.setattr(recording.shutil, "disk_usage", lambda path: SimpleNamespace(free=size))
+
+
+def test_a_full_disk_refuses_to_start(setup, monkeypatch):
+    _, clock, _, folder = setup("fysiskt")
+    backend = FakeBackend("fysiskt")
+    free_disk(monkeypatch, recording.START_FREE - 1)
+    with pytest.raises(recording.RecordingError, match="för lite plats"):
+        recording.Recorder(folder, "fysiskt", backend, clock).start()
+    assert backend.opened == []
+
+
+def test_a_disk_that_fills_up_stops_the_recording_and_keeps_the_audio(setup, monkeypatch):
+    recorder, clock, backend, folder = setup("fysiskt")
+    clock.now = 2.0
+    backend.opened[-1]["mic"].give(2.0)
+    recorder.tick()
+    clock.now = 4.0
+    free_disk(monkeypatch, recording.STOP_FREE - 1)
+    with pytest.raises(recording.DiskFullError, match="disken är full"):
+        recorder.tick()
+    assert recorder.stop()["status"] == "inspelad"
+    assert wav_seconds(folder / "mic.wav") == 4.0
+
+
+def test_a_recording_cut_off_by_a_crash_can_be_processed():
+    folder = meetings.new_meeting("fysiskt")
+    header_says_one_second = recording._wav_header(audio.RATE)
+    (folder / "mic.wav").write_bytes(header_says_one_second + bytes(3 * audio.RATE * 2))
+    recording.recover_interrupted()
+    meta = meetings.read_meta(folder)
+    assert (meta["status"], meta["langd_s"]) == ("inspelad", 3.0)
+    assert wav_seconds(folder / "mic.wav") == 3.0
+
+
+def test_a_recording_that_is_still_running_is_left_alone(setup):
+    recorder, _, _, folder = setup("fysiskt")
+    recording.recover_interrupted()
+    assert meetings.read_meta(folder)["status"] == "spelar in"
+    assert (folder / "mic.wav").exists()
     recorder.stop()
