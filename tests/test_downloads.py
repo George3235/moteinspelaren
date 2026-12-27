@@ -66,6 +66,35 @@ def test_zip_is_unpacked(tmp_path):
     assert (tmp_path / "data" / "bin" / "prog" / "whisper-cli.exe").exists()
 
 
+def test_zst_is_unpacked_by_the_downloaded_tool(tmp_path, monkeypatch):
+    root = tmp_path / "data"
+    source = tmp_path / "prog.zst"
+    source.write_bytes(b"packed")
+    item = make_item(source, hashlib.sha256(b"packed").hexdigest(), "bin/prog/llama.exe.zst")
+    tool = downloads.ManifestFile(
+        "unzstd", "", hashlib.sha256(b"tool").hexdigest(), 4, "bin/unzstd.exe", [], "MIT"
+    )
+    monkeypatch.setattr(downloads, "load_manifest", lambda: [tool])
+    monkeypatch.setattr(
+        downloads.subprocess, "run", lambda args, stdin, stdout, **kw: stdout.write(b"program")
+    )
+    with pytest.raises(downloads.DownloadError, match="Uppackningsprogrammet"):
+        downloads.download(item, root)  # never run a tool that is missing or changed
+    (root / "bin" / "unzstd.exe").write_bytes(b"tool")
+    assert not downloads.is_installed(item, root)
+    downloads.download(item, root)
+    assert (root / "bin" / "prog" / "llama.exe").read_bytes() == b"program"
+    assert downloads.is_installed(item, root)
+
+
+def test_unzstd_comes_before_the_files_it_unpacks():
+    for tier in Tier:
+        files = downloads.files_for_tier(tier)
+        ids = [f.id for f in files]
+        packed = [i for i, f in enumerate(files) if f.path.endswith(".zst")]
+        assert packed and ids.index("unzstd") < min(packed)
+
+
 def test_unpublished_file_is_refused(tmp_path):
     source = tmp_path / "x.bin"
     source.write_bytes(b"x")

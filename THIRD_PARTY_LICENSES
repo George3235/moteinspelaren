@@ -11,8 +11,13 @@ Programs
 --------
 whisper.cpp v1.9.6, commit 96ec4d98 (CPU and Vulkan builds made by our own workflow)
   License: MIT. Source: https://github.com/ggml-org/whisper.cpp
-llama.cpp b13492 (CPU and Vulkan builds)
+llama.cpp b13719 (llama.app builds signed by Hugging Face: Vulkan, CPU with AVX2, plain CPU)
+  Downloaded from huggingface.co/buckets/ggml-org/install.sh. The program includes other
+  libraries (BoringSSL, cpp-httplib, nlohmann/json and more, all permissive); it lists
+  their licenses with `llama.exe licenses`.
   License: MIT. Source: https://github.com/ggml-org/llama.cpp
+unzstd (Zstandard decompressor, built by the llama.app project, signed by Hugging Face)
+  License: BSD-3-Clause. Source: https://github.com/facebook/zstd
 
 Models
 ------

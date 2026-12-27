@@ -18,6 +18,22 @@ _EXTENDED_LIMIT_INFORMATION = 9
 _job = None  # kept for the life of the app; closing it ends the children
 
 
+BLOCKED = (
+    "Windows säkerhetsskydd (Smart appkontroll) stoppade ett av appens program. "
+    "Mötet och ljudet finns kvar. Sök efter en uppdatering av appen och försök igen."
+)
+
+
+def blocked(reason: OSError | int) -> bool:
+    """True if Windows' application control refused a program or one of its files.
+
+    `reason` is the error from starting it, or its exit code when a DLL was refused.
+    """
+    if isinstance(reason, OSError):
+        return getattr(reason, "winerror", None) == 4551
+    return reason == 0xC0E90002
+
+
 class _BasicLimits(ctypes.Structure):
     _fields_ = [
         ("PerProcessUserTimeLimit", ctypes.c_int64),

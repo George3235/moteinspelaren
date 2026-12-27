@@ -1,4 +1,4 @@
-"""Microsoft's Visual C++ files, which whisper.cpp and llama.cpp need to start.
+"""Microsoft's Visual C++ files, which whisper.cpp needs to start.
 
 A new Windows computer may lack them, and installing them for everyone needs an
 administrator. The installed app carries them and puts them beside each program,

@@ -6,6 +6,7 @@ downloads continue where they stopped thanks to a `.part` file and HTTP Range.
 
 import hashlib
 import shutil
+import subprocess
 import tomllib
 import urllib.request
 import zipfile
@@ -14,7 +15,7 @@ from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
-from moteinspelaren import paths
+from moteinspelaren import children, paths
 from moteinspelaren.tiers import Tier
 
 CHUNK = 1024 * 1024
@@ -71,15 +72,20 @@ def sha256_of(path: Path) -> str:
 
 def is_installed(item: ManifestFile, root: Path) -> bool:
     target = root / item.path
-    unpacked = target.suffix != ".zip" or target.with_suffix("").is_dir()
-    return unpacked and _verified(item, target)
+    return _is_unpacked(target) and _verified(item, target)
 
 
 def is_present(item: ManifestFile, root: Path) -> bool:
     """Like is_installed without reading gigabytes: download() already checked the SHA-256."""
     target = root / item.path
-    unpacked = target.suffix != ".zip" or target.with_suffix("").is_dir()
-    return unpacked and target.exists() and target.stat().st_size == item.size
+    return _is_unpacked(target) and target.exists() and target.stat().st_size == item.size
+
+
+def _is_unpacked(target: Path) -> bool:
+    """A zip unpacks to a folder and a .zst to a file, both named without the suffix."""
+    if target.suffix == ".zip":
+        return target.with_suffix("").is_dir()
+    return target.suffix != ".zst" or target.with_suffix("").is_file()
 
 
 def fetched_bytes(item: ManifestFile, root: Path) -> int:
@@ -93,7 +99,7 @@ def part_path(target: Path) -> Path:
 
 
 def download(item: ManifestFile, root: Path, progress: Progress | None = None) -> Path:
-    """Download one file into root, verify it and unpack it if it is a zip."""
+    """Download one file into root, verify it and unpack it if it is packed."""
     if not item.published:
         raise DownloadError(f"{item.id} är inte publicerad än.")
     target = root / item.path
@@ -110,8 +116,11 @@ def download(item: ManifestFile, root: Path, progress: Progress | None = None) -
             )
         part.replace(target)
 
-    if target.suffix == ".zip" and not target.with_suffix("").is_dir():
-        _unpack(target)
+    if not _is_unpacked(target):
+        if target.suffix == ".zip":
+            _unpack(target)
+        else:
+            _unpack_zst(target, root)
     return target
 
 
@@ -129,6 +138,37 @@ def _unpack(zip_path: Path) -> None:
     with zipfile.ZipFile(zip_path) as archive:
         archive.extractall(temp)  # extractall strips ".." and absolute paths
     temp.replace(folder)
+
+
+def _unpack_zst(packed: Path, root: Path) -> None:
+    tool = next(f for f in load_manifest() if f.id == "unzstd")
+    exe = root / tool.path
+    if not _verified(tool, exe):  # checked again: it is about to be run
+        raise DownloadError("Uppackningsprogrammet saknas. Tryck på Ladda ner igen.")
+    result = packed.with_suffix("")
+    half = result.with_name(result.name + ".tmp")
+    try:
+        with packed.open("rb") as source, half.open("wb") as out:
+            subprocess.run(
+                [str(exe)],
+                stdin=source,
+                stdout=out,
+                stderr=subprocess.DEVNULL,
+                check=True,
+                timeout=600,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+    except (OSError, subprocess.SubprocessError) as error:
+        half.unlink(missing_ok=True)
+        if isinstance(error, OSError):
+            if children.blocked(error):
+                raise DownloadError(children.BLOCKED) from error
+            if paths.is_disk_full(error):
+                raise DownloadError(paths.DISK_FULL) from error
+        if children.blocked(getattr(error, "returncode", 0)):
+            raise DownloadError(children.BLOCKED) from error
+        raise DownloadError(f"Kunde inte packa upp {result.name}. {TRY_THIS}") from error
+    half.replace(result)
 
 
 def _fetch(url: str, part: Path, total: int, progress: Progress | None) -> None:

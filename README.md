@@ -34,6 +34,8 @@ Get-FileHash .\Moteinspelaren-0.1.0-installation.exe
 
 Bokstäverna och siffrorna ska vara desamma som SHA-256 på sidan där du laddade ner filen. En dator som sköts av en skola eller ett företag kan blockera osignerade program helt. Fråga i så fall den som sköter datorn.
 
+På vissa nya datorer är Smart appkontroll påslagen. Den stoppar osignerade program utan att det går att göra ett undantag, och då säger appen det. Programmet som skriver sammanfattningen är signerat. Det som gör tal till text är det inte än, så på en sådan dator går det att spela in men inte säkert att bearbeta mötet.
+
 ### Vilken nivå passar min dator?
 
 Appen föreslår en nivå. Du kan byta senare i Inställningar.
@@ -106,6 +108,8 @@ Alla steg körs som lokala program på datorn. Hur modulerna hänger ihop står 
 | Installationsfilen och det installerade programmet, utan modeller | | 27 MB och 91 MB |
 | Installerad app: från start till att fönstret syns | AMD Ryzen, 31 GB RAM | 0,8 s |
 | Installerad app: hela kedjan på 18,8 s tal, nivån Lätt | RX 7700 XT (Vulkan) | 32 s från ljud till färdiga dokument |
+
+Raderna om dokumenten och hela kedjan mättes med llama.cpp b13492. Med de signerade byggena (b13719) tog ett kort prov på Qwen3.5-4B 12 s på grafikkortet (tidigare 7 s) och 38 s på processorn (tidigare 35 s).
 
 Allt är mätt på utvecklarens dator. En dator med 8 GB RAM och riktiga styrelsemöten återstår att mäta. whisper.cpp är v1.9.6, eget bygge b2. Raderna "KB-Whisper … + VAD" mäter en svensk mening på 18,8 s, inläst av Windows-rösten Bengt (`powershell -File scripts\testljud.ps1`). På så kort ljud går det mesta av tiden till att ladda modellen.
 

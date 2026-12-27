@@ -2,6 +2,8 @@
 
 ## [Opublicerad] – rättningar efter första testet
 
+- Sammanfattningen använder llama.cpp:s signerade program, så att Windows Smart appkontroll inte stoppar dem. Tryck på Ladda ner i Inställningar för att hämta dem (cirka 27 MB).
+- Stoppar Windows ett av appens program säger appen det, i stället för att föreslå att du stänger andra program.
 - Appen fryser inte längre när ett dokument sparas som PDF, till exempel medan ett möte bearbetas.
 
 ## [Opublicerad] – fas 7: Installation och första start

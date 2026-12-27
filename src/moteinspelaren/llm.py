@@ -1,4 +1,4 @@
-"""Run llama.cpp's llama-server for one job and ask it for JSON.
+"""Run llama.cpp's server for one job and ask it for JSON.
 
 The server listens only on 127.0.0.1, on a free port picked at random, and
 needs a key made for this run, so no other program on the computer can use
@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from moteinspelaren import children, downloads, hardware, paths, runtime
+from moteinspelaren import children, downloads, hardware, paths
 
 log = logging.getLogger(__name__)
 
@@ -34,12 +34,12 @@ class LlmError(Exception):
     """A problem the user can fix, with a message in Swedish."""
 
 
-def server_exe(gpu: bool) -> Path:
-    folder = downloads.installed_path(f"llama-{'vulkan' if gpu else 'cpu'}").with_suffix("")
-    exe = folder / "llama-server.exe"
+def server_exe(gpu: bool, basic: bool = False) -> Path:
+    """`basic` is the CPU build for processors without AVX2."""
+    build = "vulkan" if gpu else "cpu-basic" if basic else "cpu"
+    exe = downloads.installed_path(f"llama-{build}").with_suffix("")
     if not exe.exists():
         raise LlmError("llama.cpp saknas. Öppna Inställningar och tryck på Ladda ner.")
-    runtime.place_beside(exe)
     return exe
 
 
@@ -55,6 +55,7 @@ class LlmServer:
         self.on_gpu = False  # which build is running now
         self.process: subprocess.Popen | None = None
         self.url, self.key = "", ""
+        self._blocked = False
 
     def __enter__(self) -> "LlmServer":
         if self.gpu:
@@ -72,8 +73,14 @@ class LlmServer:
         self.on_gpu = False
         if self.gpu:
             hardware.gpu_failed.set()
-        if not self._start(server_exe(False), gpu_layers=0):
-            raise LlmError(f"Språkmodellen kunde inte starta. {downloads.TRY_THIS}")
+        if self._start(server_exe(False), gpu_layers=0):
+            return
+        # A processor without AVX2 stops the normal build at once.
+        if self._start(server_exe(False, basic=True), gpu_layers=0):
+            return
+        if self._blocked:
+            raise LlmError(children.BLOCKED)
+        raise LlmError(f"Språkmodellen kunde inte starta. {downloads.TRY_THIS}")
 
     def __exit__(self, *exc) -> None:
         self._stop()
@@ -82,7 +89,10 @@ class LlmServer:
         port, self.key = _free_port(), secrets.token_urlsafe(24)
         self.url = f"http://127.0.0.1:{port}"
         root = paths.data_dir()
-        args = [str(exe), "-m", os.path.relpath(self.model, root)]  # see transcribe.run_whisper
+        # serve-child is the plain server. `serve` hands over to a background service
+        # that outlives the job and listens where we did not ask it to.
+        args = [str(exe), "serve-child"]
+        args += ["-m", os.path.relpath(self.model, root)]  # see transcribe.run_whisper
         args += ["--host", "127.0.0.1", "--port", str(port)]
         args += ["-c", str(CONTEXT_TOKENS), "-ngl", str(gpu_layers), "-np", "1"]
         args += ["-t", str(min(os.cpu_count() or 4, 8)), "--no-webui", "--offline"]
@@ -99,6 +109,7 @@ class LlmServer:
             )
         except OSError as error:  # e.g. stopped by an antivirus program
             log.warning("llama-server did not start (%s)", type(error).__name__)
+            self._blocked = self._blocked or children.blocked(error)
             return False
         children.end_with_app(self.process)
         deadline = time.monotonic() + START_TIMEOUT_S
@@ -107,6 +118,7 @@ class LlmServer:
                 return True
             time.sleep(0.5)
         log.warning("llama-server exited or timed out (code %s)", self.process.poll())
+        self._blocked = self._blocked or children.blocked(self.process.poll() or 0)
         self._stop()
         return False
 

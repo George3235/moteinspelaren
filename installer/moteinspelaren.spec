@@ -14,7 +14,7 @@ from moteinspelaren import __version__
 ROOT = Path(SPECPATH).parent
 NAME = "Moteinspelaren"
 SYSTEM32 = Path(os.environ["SystemRoot"]) / "System32"
-# Microsoft's Visual C++ files for whisper.cpp and llama.cpp, see moteinspelaren/runtime.py.
+# Microsoft's Visual C++ files for whisper.cpp, see moteinspelaren/runtime.py.
 VC_FILES = ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll", "vcomp140.dll")
 
 # Every package's own license text must follow the program. proxy-tools and

@@ -108,6 +108,8 @@ def run_whisper(exe: Path, model: Path, wav: Path, out: Path, progress) -> bool:
         )
     except OSError as error:  # e.g. stopped by an antivirus program
         log.warning("whisper-cli did not start (%s)", type(error).__name__)
+        if children.blocked(error):
+            raise TranscribeError(children.BLOCKED) from None
         return False
     children.end_with_app(process)
     try:
@@ -124,6 +126,8 @@ def run_whisper(exe: Path, model: Path, wav: Path, out: Path, progress) -> bool:
     if process.returncode != 0:
         # Only the exit code: whisper's own messages can contain paths with the user's name.
         log.warning("whisper-cli exited with code %s", process.returncode)
+        if children.blocked(process.returncode):
+            raise TranscribeError(children.BLOCKED)
     return process.returncode == 0 and out.exists()
 
 

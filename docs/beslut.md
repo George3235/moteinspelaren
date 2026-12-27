@@ -187,3 +187,8 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-24 | pywebviews egna fel skrivs inte i loggen | De innehåller sökvägar med användarens namn |
 | 2026-12-24 | Ctrl+Alt+M går inte att ändra (avviker från PLAN.md) | George valde det. Byggs om någon får en krock med ett annat program |
 | 2026-12-24 | Appen frågar WebView2 med korta mellanrum om PDF:en är klar, i högst 60 sekunder | Att vänta på `.Result` låser all Python, även fönstret som PDF:en behöver. Appen frös så i Georges första test |
+| 2026-12-27 | llama.cpp byts till de signerade byggena från llama.app (b13719), hämtade från huggingface.co (avviker från PLAN.md: `llama-server.exe` blir `llama.exe`) | Smart appkontroll stoppade de osignerade filerna på en vanlig laptop. George valde bytet |
+| 2026-12-27 | Servern startas med `llama.exe serve-child`, inte `serve` | `serve` startar en bakgrundstjänst som lever kvar och lyssnar på mer än appen ber om. `serve-child` är internt och kan ändras, men versionen är låst |
+| 2026-12-27 | Två processorbyggen: AVX2 först, det enklaste som reserv | Det enkla tog 161 s mot 38 s för AVX2 i samma prov, men går på alla x64-processorer |
+| 2026-12-27 | Programmen packas upp med `unzstd.exe` från samma källa | Python 3.12 kan inte läsa .zst, och så behövs inget nytt beroende. Filen kontrolleras mot sin SHA-256 före varje körning |
+| 2026-12-27 | De gamla llama-mapparna raderas inte automatiskt | Cirka 150 MB ligger kvar. Radering beslutas för sig |

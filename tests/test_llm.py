@@ -79,9 +79,32 @@ def test_a_blocked_program_gives_advice_instead_of_a_crash(monkeypatch, tmp_path
         raise PermissionError("blocked")
 
     monkeypatch.setattr(llm.subprocess, "Popen", blocked)
-    monkeypatch.setattr(llm, "server_exe", lambda gpu: tmp_path / "llama-server.exe")
+    monkeypatch.setattr(llm, "server_exe", lambda gpu, basic=False: tmp_path / "llama.exe")
     with pytest.raises(llm.LlmError, match="lägre nivå"):
         llm.LlmServer(tmp_path / "model.gguf", gpu=True).__enter__()
+
+
+def test_the_message_says_when_windows_blocked_the_program(monkeypatch, tmp_path):
+    def blocked(*args, **kwargs):
+        error = OSError("blocked")
+        error.winerror = 4551
+        raise error
+
+    monkeypatch.setattr(llm.subprocess, "Popen", blocked)
+    monkeypatch.setattr(llm, "server_exe", lambda gpu, basic=False: tmp_path / "llama.exe")
+    with pytest.raises(llm.LlmError, match="Smart appkontroll"):
+        llm.LlmServer(tmp_path / "model.gguf", gpu=False).__enter__()
+
+
+def test_an_older_processor_gets_the_basic_build(monkeypatch):
+    started = []
+    server = llm.LlmServer("model.gguf", gpu=False)
+    monkeypatch.setattr(llm, "server_exe", lambda gpu, basic=False: "basic" if basic else "avx2")
+    monkeypatch.setattr(
+        server, "_start", lambda exe, gpu_layers: started.append(exe) or exe == "basic"
+    )
+    server.__enter__()
+    assert started == ["avx2", "basic"]
 
 
 def test_the_transcript_never_goes_through_a_proxy():

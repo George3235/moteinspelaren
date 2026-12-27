@@ -28,20 +28,43 @@ tiers = ["latt", "mellan", "stark"]
 license = "MIT"
 
 [[file]]
-id = "llama-cpu"
-url = "https://github.com/ggml-org/llama.cpp/releases/download/b13492/llama-b13492-bin-win-cpu-x64.zip"
-sha256 = "b9b9a021a706852e178349dc5cc3d94f33df0afb0231618dc741d96ae2f840c8"
-size = 27699413
-path = "bin/llama-b13492-cpu.zip"
+# llama.cpp's own builds from llama.app, signed by Hugging Face, so Windows'
+# Smart App Control lets them run. They come as .zst files, which unzstd (also
+# signed) unpacks: it must stay before them in this list.
+id = "unzstd"
+url = "https://huggingface.co/buckets/ggml-org/install.sh/resolve/b13719/x86_64/windows/unzstd.exe"
+sha256 = "a1bc8a3f4002d8047b360bdab81eae5110950c927354cf00eb78d6e91ce7a75a"
+size = 139968
+path = "bin/unzstd-b13719.exe"
+tiers = ["latt", "mellan", "stark"]
+license = "BSD-3-Clause"
+
+[[file]]
+id = "llama-vulkan"
+url = "https://huggingface.co/buckets/ggml-org/install.sh/resolve/b13719/x86_64/windows/vulkan/kkkkk/llama-app.exe.zst"
+sha256 = "710a90760634f9c3c1193b89acd47061783acdfd81122776f4e81ba2fb5f0a44"
+size = 10476865
+path = "bin/llama-b13719-vulkan/llama.exe.zst"
 tiers = ["latt", "mellan", "stark"]
 license = "MIT"
 
 [[file]]
-id = "llama-vulkan"
-url = "https://github.com/ggml-org/llama.cpp/releases/download/b13492/llama-b13492-bin-win-vulkan-x64.zip"
-sha256 = "9c198f78a3b2c2ec118690dcc85ec54fb82e98022f91d4514fbfbcae71670a81"
-size = 31021092
-path = "bin/llama-b13492-vulkan.zip"
+# For processors with AVX2 (most from 2014 on).
+id = "llama-cpu"
+url = "https://huggingface.co/buckets/ggml-org/install.sh/resolve/b13719/x86_64/windows/cpu/ylkkk/llama-app.exe.zst"
+sha256 = "0bb09adfef5e8e50f7241a43a41d4452d5c32497d4d24b72f0e86576187c9cb6"
+size = 8468327
+path = "bin/llama-b13719-cpu/llama.exe.zst"
+tiers = ["latt", "mellan", "stark"]
+license = "MIT"
+
+[[file]]
+# Runs on any x64 processor, about four times slower.
+id = "llama-cpu-basic"
+url = "https://huggingface.co/buckets/ggml-org/install.sh/resolve/b13719/x86_64/windows/cpu/kkkkk/llama-app.exe.zst"
+sha256 = "43ae604dd3072235d01eab08afc98908fa1cf43be08f55c4d7dfc5ef6a796b2b"
+size = 8232051
+path = "bin/llama-b13719-cpu-basic/llama.exe.zst"
 tiers = ["latt", "mellan", "stark"]
 license = "MIT"
 

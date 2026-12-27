@@ -21,7 +21,7 @@ flowchart LR
     pipeline --> diarize
     pipeline --> summarize[summarize.py<br>underlag + kontroller]
     pipeline --> templates[templates.py<br>mallar, två dokument]
-    summarize --> llm[llm.py<br>llama-server 127.0.0.1]
+    summarize --> llm[llm.py<br>llama.cpp på 127.0.0.1]
     cli --> retention[retention.py<br>15-dagarsradering]
     cli --> app[app.py<br>fönstret, Api]
     app --> web[web/<br>index.html, app.css, app.js]
@@ -69,9 +69,9 @@ flowchart LR
 | `pipeline.py` | Kör de steg som inte är klara (transkribering, talare, dokument), skriver dokumenten och raderar ljudet först när alla steg är klara. Fyller i datum, längd, deltagare och frånvarande. |
 | `summarize.py` | Delar transkriptet i bitar på cirka 10 minuter, ber språkmodellen om punkter, beslut och att göra som JSON enligt ett schema, kontrollerar namn, datum och tider och sparar `underlag.json`. Sist en kort sammanfattning av alla punkter. |
 | `app.py` | Öppnar fönstret med pywebview och ger sidan klassen `Api`, det enda sättet för JavaScript att nå Python. Inspelning och bearbetning körs i bakgrundstrådar; sidan frågar efter läget några gånger i sekunden. Fel som användaren kan rätta kommer tillbaka som `{"fel": "..."}`; andra fel loggas utan innehåll. |
-| `children.py` | Lägger `llama-server` och whisper i ett Windows-jobbobjekt, så att de avslutas när appen avslutas. Webbläsaren som visar uppdateringssidan ligger utanför och påverkas inte. |
+| `children.py` | Lägger llama.cpp:s server och whisper i ett Windows-jobbobjekt, så att de avslutas när appen avslutas. Webbläsaren som visar uppdateringssidan ligger utanför och påverkas inte. |
 | `instance.py` | Ser till att bara en kopia av appen körs. En andra start tar fram det öppna fönstret. |
-| `runtime.py` | Lägger Microsofts Visual C++-filer bredvid `whisper-cli` och `llama-server` i den installerade appen. |
+| `runtime.py` | Lägger Microsofts Visual C++-filer bredvid `whisper-cli` i den installerade appen. |
 | `gdpr.py` | GDPR-paketet: tre texter med föreningens namn och kontakt, och checklistan (sparas i `installningar.toml`). |
 | `editing.py` | Rättningar från fönstret: sparar ett dokuments text (anteckningarnas transkript och märkningen behålls) och raderar repliker ur transkriptet och ur anteckningarnas transkript. Raderingen loggas via `retention.log_deletion`. |
 | `tray.py` | Ikonen i aktivitetsfältet (Windows NotifyIcon via pythonnet), Ctrl+Alt+M (RegisterHotKey) och Windows-meddelanden. Skickar menyval och kortkommandot till sidan (`window.trayAction`), så att de gör samma sak som knapparna. Gömmer fönstret i stället för att stänga det när `Api.is_busy()`. |
@@ -79,7 +79,7 @@ flowchart LR
 | `templates.py` (redigeraren) | `listed`, `source`, `save`, `copy`, `delete`, `export_to` och `import_from` för egna mallar i `mallar\`. En malls id är filnamnet; namnet som visas står i filen (`namn`). Standardmallens id är reserverat, så den kan aldrig skrivas över. Allt kontrolleras innan något skrivs. |
 | `export.py` | Läser ett dokument och sparar det som Markdown (en tom rad mellan raderna, så att Notion och andra läsare inte slår ihop dem) eller Word med python-docx (rubriker, listor, tabeller, tidsstämplar i grått). PDF görs i `app.py`: sidan visar dokumentet i en dold utskriftsvy och WebView2 skriver ut den till fil med `PrintToPdfAsync`. |
 | `web/` | Sidan: `index.html`, `app.css` och `app.js`, och loggan (`logo.svg`, och `.ico`-filerna som `scripts/make_icons.py` ritar). Laddas som en lokal fil, med en Content-Security-Policy som stoppar allt utifrån. Text från möten sätts in med `textContent`, aldrig som HTML. |
-| `llm.py` | Startar `llama-server` på 127.0.0.1 med slumpad port och nyckel (Vulkan först, CPU som reserv), ställer frågor och stänger servern. Kraschar den på grafikkortet mitt i startas den om på processorn. |
+| `llm.py` | Startar llama.cpp:s server (`llama.exe serve-child`) på 127.0.0.1 med slumpad port och nyckel (Vulkan först, CPU som reserv), ställer frågor och stänger servern. Kraschar den på grafikkortet mitt i startas den om på processorn. |
 | `templates.py` | Läser mallar (TOML) och fyller i `anteckningar.md` och `sammanfattning.md`. |
 | `retention.py` | Raderar transkript, anteckningar och underlag 15 dagar efter mötet och skriver det i `loggar\radering.log`. Körs vid varje kommando, varje timme medan appen är öppen och när möteslistan läses in. |
 | `filters.py` | Rena funktioner: tar bort kända påhittade rader och ekorader på mikrofonen. |
@@ -99,7 +99,7 @@ Internet används bara av `downloads.py` (när användaren trycker på Ladda ner
 
 ```
 %LOCALAPPDATA%\Moteinspelaren\
-  bin\       whisper-v1.9.6-b2-cpu, whisper-v1.9.6-b2-vulkan, llama-b13492-cpu, llama-b13492-vulkan
+  bin\       whisper-v1.9.6-b2-cpu, whisper-v1.9.6-b2-vulkan, llama-b13719-vulkan, llama-b13719-cpu, llama-b13719-cpu-basic, unzstd-b13719.exe
   modeller\  KB-Whisper, Silero VAD, pyannote segmentation och CAM++
   moten\
     2026-12-19_1830\  mic.wav, system.wav (raderas när alla steg lyckats), meta.json,
