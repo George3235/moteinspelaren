@@ -7,7 +7,7 @@ Spelar in föreningens styrelsemöten och skriver svenska mötesanteckningar, en
 - **Gratis.** Inga konton, inga API-nycklar, ingen prenumeration. Öppen källkod (MIT).
 - **Offline.** Internet används bara när du själv laddar ner modellerna och när du trycker på Sök efter uppdatering. Saknar datorn WebView2 frågar installationen om den får hämta det från Microsoft.
 - **Svenska.** Talet blir text med KB-Whisper från Kungliga biblioteket, som är tränad på svenska.
-- **Vanliga datorer.** Gjord för Windows 10 och 11 med 8 GB RAM, även utan grafikkort. Har datorn ett grafikkort (AMD, NVIDIA eller Intel) används det via Vulkan.
+- **Vanliga datorer.** Gjord för Windows 10 och 11 med 8 GB RAM, även utan grafikkort. Har datorn ett grafikkort (AMD, NVIDIA eller Intel) används det (DirectML för talet, Vulkan för dokumenten).
 
 Skillnaden mot de flesta mötesverktyg är att den är gjord för svenska styrelsemöten: en talmodell som klarar slang, anteckningar i protokollform med egna mallar, en tidsstämpel på varje beslut och radering enligt GDPR.
 
@@ -18,7 +18,7 @@ Styrelsemöten innehåller namn, ekonomi och ibland hälsa eller konflikter. Dä
 1. Ladda ner `Moteinspelaren-<version>-installation.exe` från [Releases](https://github.com/George3235/moteinspelaren/releases).
 2. Dubbelklicka på filen. Visar Windows den blå rutan "Windows skyddade datorn", läs avsnittet nedan och välj sedan **Mer information** och **Kör ändå**.
 3. Följ installationen. Du behöver inte vara administratör.
-4. Starta Mötesinspelaren från Startmenyn. En guide i fyra steg hjälper dig att välja nivå, ladda ner modellerna (2,8 till 7,8 GB) och gå igenom en checklista för GDPR.
+4. Starta Mötesinspelaren från Startmenyn. En guide i fyra steg hjälper dig att välja nivå, ladda ner modellerna (2,9 eller 6,0 GB) och gå igenom en checklista för GDPR.
 
 En ny version installerar du likadant, ovanpå den gamla. Möten, listor och modeller ligger kvar. **Sök efter uppdatering** i Inställningar visar om det finns en ny version och öppnar sidan där du hämtar den.
 
@@ -34,7 +34,7 @@ Get-FileHash .\Moteinspelaren-0.1.0-installation.exe
 
 Bokstäverna och siffrorna ska vara desamma som SHA-256 på sidan där du laddade ner filen. En dator som sköts av en skola eller ett företag kan blockera osignerade program helt. Fråga i så fall den som sköter datorn.
 
-På vissa nya datorer är Smart appkontroll påslagen. Den stoppar osignerade program utan att det går att göra ett undantag, och då säger appen det. Programmet som skriver sammanfattningen är signerat. Det som gör tal till text är det inte än, så på en sådan dator går det att spela in men inte säkert att bearbeta mötet.
+På vissa nya datorer är Smart appkontroll påslagen. Den stoppar osignerade program utan att det går att göra ett undantag. Programmen som gör tal till text och skriver dokumenten är därför signerade, av Microsoft och Hugging Face. Appen själv är inte signerad, så en ny version kan ändå bli stoppad.
 
 ### Vilken nivå passar min dator?
 
@@ -42,9 +42,9 @@ Appen föreslår en nivå. Du kan byta senare i Inställningar.
 
 | Nivå | Dator | Tal till text | Språkmodell | Nedladdning |
 | --- | --- | --- | --- | --- |
-| Lätt | 8 GB RAM, inget grafikkort | KB-Whisper small (q5_0) | Qwen3.5-4B | 2,8 GB |
-| Mellan | 16 GB RAM eller 6–8 GB grafikminne | KB-Whisper large (q5_0) | Ministral-3-8B | 6,0 GB |
-| Stark | 10 GB grafikminne eller mer | KB-Whisper large | Ministral-3-8B | 7,8 GB |
+| Lätt | 8 GB RAM, inget grafikkort | KB-Whisper small (q4) | Qwen3.5-4B | 2,9 GB |
+| Mellan | 16 GB RAM eller 6–8 GB grafikminne | KB-Whisper large (q4) | Ministral-3-8B | 6,0 GB |
+| Stark | 10 GB grafikminne eller mer | Samma som Mellan | Ministral-3-8B | 6,0 GB |
 
 ## Använda appen
 
@@ -83,6 +83,17 @@ Alla steg körs som lokala program på datorn. Hur modulerna hänger ihop står 
 
 ## Mätvärden
 
+Talet till text görs sedan 27 december 2026 med ONNX Runtime. Raderna nedan som nämner q5_0, "large (full)" eller Vulkan för tal mättes med det tidigare programmet, whisper.cpp.
+
+| Test (ONNX Runtime) | Dator | Resultat |
+| --- | --- | --- |
+| 3 min 8 s påhittat tal, fem meningar tio gånger, Lätt | RX 7700 XT (DirectML) | Alla meningar med. 11 s |
+| Samma, stora modellen | RX 7700 XT (DirectML) / bara processorn | Alla meningar med. 40 s / 70 s |
+| En minut brus utan tal | AMD Ryzen | Ingen text |
+| Byggd app: hela kedjan på 18,8 s tal | RX 7700 XT | Lätt 17 s, Stark 25 s från ljud till färdiga dokument |
+
+Riktigt tal och långa möten är inte mätta med ONNX Runtime än. På grafikkort är det långsammare än det tidigare programmet, eftersom bara halva modellen kan köras där.
+
 | Test | Dator | Resultat |
 | --- | --- | --- |
 | KB-Whisper small q5_0 + VAD, CPU | AMD Ryzen, 31 GB RAM | Rätt ord för ord. 3,5 s |
@@ -111,7 +122,7 @@ Alla steg körs som lokala program på datorn. Hur modulerna hänger ihop står 
 
 Raderna om dokumenten och hela kedjan mättes med llama.cpp b13492. Med de signerade byggena (b13719) tog ett kort prov på Qwen3.5-4B 12 s på grafikkortet (tidigare 7 s) och 38 s på processorn (tidigare 35 s).
 
-Allt är mätt på utvecklarens dator. En dator med 8 GB RAM och riktiga styrelsemöten återstår att mäta. whisper.cpp är v1.9.6, eget bygge b2. Raderna "KB-Whisper … + VAD" mäter en svensk mening på 18,8 s, inläst av Windows-rösten Bengt (`powershell -File scripts\testljud.ps1`). På så kort ljud går det mesta av tiden till att ladda modellen.
+Allt är mätt på utvecklarens dator. En dator med 8 GB RAM och riktiga styrelsemöten återstår att mäta. whisper.cpp var v1.9.6, eget bygge b2. Raderna "KB-Whisper … + VAD" mäter en svensk mening på 18,8 s, inläst av Windows-rösten Bengt (`powershell -File scripts\testljud.ps1`). På så kort ljud går det mesta av tiden till att ladda modellen.
 
 ## Ansvar och personuppgifter
 
@@ -155,7 +166,7 @@ uv run moteinspelaren transcribe
 uv run moteinspelaren transcribe 2026-12-19_1830 --niva mellan --cpu
 ```
 
-Texten sparas som `transkript.json` i mötesmappen. Whisper skriver ordagrant det som sägs och får ingen ordlista, så namn kan bli felstavade i transkriptet. Namnen rättas av språkmodellen när dokumenten skrivs, med hjälp av `styrelse.txt` och `ordlista.txt` i `%LOCALAPPDATA%\Moteinspelaren`, ett namn eller ord per rad (gärna med förklaring: `käka = äta`).
+Texten sparas som `transkript.json` i mötesmappen. KB-Whisper skriver ordagrant det som sägs och får ingen ordlista, så namn kan bli felstavade i transkriptet. Namnen rättas av språkmodellen när dokumenten skrivs, med hjälp av `styrelse.txt` och `ordlista.txt` i `%LOCALAPPDATA%\Moteinspelaren`, ett namn eller ord per rad (gärna med förklaring: `käka = äta`).
 
 Dela sedan upp texten per talare och ge talarna namn:
 

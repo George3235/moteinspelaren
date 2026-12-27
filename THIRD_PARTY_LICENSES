@@ -9,8 +9,6 @@ Python packages; their license texts are in the folder _internal\licenser
 
 Programs
 --------
-whisper.cpp v1.9.6, commit 96ec4d98 (CPU and Vulkan builds made by our own workflow)
-  License: MIT. Source: https://github.com/ggml-org/whisper.cpp
 llama.cpp b13719 (llama.app builds signed by Hugging Face: Vulkan, CPU with AVX2, plain CPU)
   Downloaded from huggingface.co/buckets/ggml-org/install.sh. The program includes other
   libraries (BoringSSL, cpp-httplib, nlohmann/json and more, all permissive); it lists
@@ -21,10 +19,10 @@ unzstd (Zstandard decompressor, built by the llama.app project, signed by Huggin
 
 Models
 ------
-KB-Whisper small and large (ggml), KBLab, National Library of Sweden
+KB-Whisper small and large (ONNX, q4), KBLab, National Library of Sweden
   License: Apache-2.0. Source: https://huggingface.co/KBLab
-Silero VAD v6.2.0 (ggml conversion for whisper.cpp)
-  License: MIT. Source: https://huggingface.co/ggml-org/whisper-vad
+Silero VAD v6.2 (ONNX)
+  License: MIT. Source: https://github.com/snakers4/silero-vad
 pyannote segmentation 3.0 (CNRS), ONNX conversion by sherpa-onnx
   License: MIT. Source: https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0
   (original: https://huggingface.co/pyannote/segmentation-3.0)
@@ -39,6 +37,15 @@ Ministral-3-8B-Instruct-2512 (Mistral AI), GGUF Q4_K_M
 
 Python packages
 ---------------
+onnxruntime-directml (ONNX Runtime, Microsoft)
+  License: MIT. Source: https://github.com/microsoft/onnxruntime
+  It contains DirectML.dll, which is under Microsoft's own license terms, not an open
+  license: https://www.nuget.org/packages/Microsoft.AI.DirectML
+  An exception to the open-license rule, approved 2026-12-27: without it speech to
+  text could not use the graphics card.
+protobuf (BSD-3-Clause), flatbuffers (Apache-2.0) and packaging (Apache-2.0 or
+BSD-2-Clause), required by ONNX Runtime. It also lists sympy and mpmath
+(BSD-3-Clause) as requirements; they are left out of the installer.
 numpy
   License: BSD-3-Clause. Source: https://numpy.org
   The Windows wheel bundles OpenBLAS (BSD-3-Clause) and libgfortran/libquadmath
@@ -72,10 +79,10 @@ PyInstaller (its small start program is part of Moteinspelaren.exe)
   Source: https://pyinstaller.org
 Inno Setup 6 (the setup and uninstall programs)
   License: Inno Setup License (free, also for commercial use). Source: https://jrsoftware.org
-Microsoft Visual C++ Runtime (msvcp140, vcruntime140, vcruntime140_1, vcomp140)
+Microsoft Visual C++ Runtime (msvcp140, msvcp140_1, vcruntime140, vcruntime140_1, vcomp140)
   License: Microsoft's own terms, which allow the files to be shipped with a program.
-  Not an open license: an exception, because whisper.cpp and llama.cpp need the files
-  and a new computer can lack them.
+  Not an open license: an exception, because Python packages such as ONNX Runtime need
+  the files and a new computer can lack them.
 Microsoft Edge WebView2 setup (used only if WebView2 is missing and the user agrees)
   License: Microsoft's own terms, which allow it to be shipped with a program.
 

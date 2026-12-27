@@ -92,7 +92,7 @@ def test_delete_unused_keeps_the_chosen_tier_and_everything_else():
     for item in manifest:
         (root / item.path).parent.mkdir(parents=True, exist_ok=True)
         (root / item.path).write_bytes(b"x")
-    half = root / "modeller" / "kb-whisper-small-q5_0.bin.part"
+    half = root / "modeller" / "kb-whisper-small" / "encoder_model_q4.onnx.part"
     own = root / "modeller" / "min-egen-fil.bin"
     half.write_bytes(b"x")
     own.write_bytes(b"x")

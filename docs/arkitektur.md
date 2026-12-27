@@ -10,7 +10,7 @@ flowchart LR
     downloads --> manifest[(manifest.toml)]
     downloads --> paths[paths.py<br>%LOCALAPPDATA%]
     cli --> recording[recording.py<br>Recorder, Source, Track]
-    cli --> transcribe[transcribe.py<br>whisper-cli per spår]
+    cli --> transcribe[transcribe.py<br>ett spår i taget]
     transcribe --> filters[filters.py<br>påhitt och eko]
     transcribe --> downloads
     cli --> diarize[diarize.py<br>sherpa-onnx per spår]
@@ -37,7 +37,6 @@ flowchart LR
     app --> updates[updates.py<br>frågar GitHub]
     models --> downloads
     app --> instance[instance.py<br>en kopia åt gången]
-    transcribe --> runtime[runtime.py<br>Visual C++-filer]
     llm --> runtime
     transcribe --> children[children.py<br>avslutas med appen]
     llm --> children
@@ -49,8 +48,8 @@ flowchart LR
     recording --> audio[audio.py<br>16 kHz mono, synk]
     recording --> devices[devices.py<br>Windows standardenheter]
     recording --> meetings[meetings.py<br>mötesmapp + meta.json]
+    transcribe --> speech[speech.py<br>KB-Whisper i ONNX Runtime]
     meetings --> paths
-    gh[GitHub Actions<br>build-whisper.yml] -. bygger whisper.cpp CPU + Vulkan .-> manifest
     gh2[GitHub Actions<br>build-installer.yml] -. bygger installationsfilen .-> app
 ```
 
@@ -64,14 +63,14 @@ flowchart LR
 | `updates.py` | Sök efter uppdatering. Läser listan över Releases på GitHub, räknar bara versioner som heter `v1.2.3` och bygger själv länken som öppnas i webbläsaren. |
 | `recording.py` | Öppnar mikrofon och datorljud (WASAPI-loopback) med PyAudioWPatch, skriver WAV-spåren, hanterar paus och byte av ljudenhet. Kollar ledigt utrymme (`DiskFullError`) och gör klart inspelningar som en krasch avbröt (`recover_interrupted`). `PyAudioBackend` byts mot en påhittad i testerna. |
 | `devices.py` | Frågar Windows (MMDevice via comtypes) vilka ljudenheter som är standard, så att ett byte märks mitt i en inspelning. |
-| `transcribe.py` | Kör `whisper-cli.exe` på varje spår (Vulkan först, CPU som reserv), läser dess JSON, filtrerar, slår ihop i tidsordning och sparar `transkript.json`. Whispers egen JSON raderas direkt, så transkriptet bara finns på ett ställe. stdout från whisper (som innehåller texten) kastas. |
+| `transcribe.py` | Låter `speech.py` lyssna på varje spår (grafikkortet först, processorn som reserv), filtrerar, slår ihop i tidsordning och sparar `transkript.json`. |
+| `speech.py` | Tal till text: hittar var någon pratar (Silero VAD), kör KB-Whisper i Microsofts ONNX Runtime och ger repliker med tider, en per mening. Telemetrin stängs av innan något laddas. |
 | `diarize.py` | Kör sherpa-onnx (pyannote segmentation + CAM++-röstavtryck) på varje spår och ger varje replik den talare som hörs mest under repliken. En enda röst på mikrofonen i Samtal blir "Du". Döper om talare: namnen sparas som `"namn": {"Talare 1": "Anna Ek"}` i `transkript.json`, så etiketten på varje replik ändras aldrig. |
 | `pipeline.py` | Kör de steg som inte är klara (transkribering, talare, dokument), skriver dokumenten och raderar ljudet först när alla steg är klara. Fyller i datum, längd, deltagare och frånvarande. |
 | `summarize.py` | Delar transkriptet i bitar på cirka 10 minuter, ber språkmodellen om punkter, beslut och att göra som JSON enligt ett schema, kontrollerar namn, datum och tider och sparar `underlag.json`. Sist en kort sammanfattning av alla punkter. |
 | `app.py` | Öppnar fönstret med pywebview och ger sidan klassen `Api`, det enda sättet för JavaScript att nå Python. Inspelning och bearbetning körs i bakgrundstrådar; sidan frågar efter läget några gånger i sekunden. Fel som användaren kan rätta kommer tillbaka som `{"fel": "..."}`; andra fel loggas utan innehåll. |
-| `children.py` | Lägger llama.cpp:s server och whisper i ett Windows-jobbobjekt, så att de avslutas när appen avslutas. Webbläsaren som visar uppdateringssidan ligger utanför och påverkas inte. |
+| `children.py` | Lägger llama.cpp:s server i ett Windows-jobbobjekt, så att de avslutas när appen avslutas. Webbläsaren som visar uppdateringssidan ligger utanför och påverkas inte. |
 | `instance.py` | Ser till att bara en kopia av appen körs. En andra start tar fram det öppna fönstret. |
-| `runtime.py` | Lägger Microsofts Visual C++-filer bredvid `whisper-cli` i den installerade appen. |
 | `gdpr.py` | GDPR-paketet: tre texter med föreningens namn och kontakt, och checklistan (sparas i `installningar.toml`). |
 | `editing.py` | Rättningar från fönstret: sparar ett dokuments text (anteckningarnas transkript och märkningen behålls) och raderar repliker ur transkriptet och ur anteckningarnas transkript. Raderingen loggas via `retention.log_deletion`. |
 | `tray.py` | Ikonen i aktivitetsfältet (Windows NotifyIcon via pythonnet), Ctrl+Alt+M (RegisterHotKey) och Windows-meddelanden. Skickar menyval och kortkommandot till sidan (`window.trayAction`), så att de gör samma sak som knapparna. Gömmer fönstret i stället för att stänga det när `Api.is_busy()`. |
@@ -99,7 +98,7 @@ Internet används bara av `downloads.py` (när användaren trycker på Ladda ner
 
 ```
 %LOCALAPPDATA%\Moteinspelaren\
-  bin\       whisper-v1.9.6-b2-cpu, whisper-v1.9.6-b2-vulkan, llama-b13719-vulkan, llama-b13719-cpu, llama-b13719-cpu-basic, unzstd-b13719.exe
+  bin\       llama-b13719-vulkan, llama-b13719-cpu, llama-b13719-cpu-basic, unzstd-b13719.exe
   modeller\  KB-Whisper, Silero VAD, pyannote segmentation och CAM++
   moten\
     2026-12-19_1830\  mic.wav, system.wav (raderas när alla steg lyckats), meta.json,

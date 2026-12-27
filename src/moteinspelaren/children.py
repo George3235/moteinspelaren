@@ -1,9 +1,11 @@
-"""Make Windows end our child programs (llama-server, whisper) when the app ends.
+"""Make Windows end our child programs (llama.cpp's server) when the app ends.
 
 The work runs on background threads. If the window is closed in the middle of it,
 those threads just stop, and llama-server would go on listening on 127.0.0.1.
 A Windows job object with "kill on job close" ends the programs in it
 as soon as the app itself ends, also after a crash.
+
+Also here: recognising that Windows refused to run one of our programs.
 """
 
 import ctypes
@@ -24,14 +26,14 @@ BLOCKED = (
 )
 
 
-def blocked(reason: OSError | int) -> bool:
+def blocked(reason: Exception | int) -> bool:
     """True if Windows' application control refused a program or one of its files.
 
     `reason` is the error from starting it, or its exit code when a DLL was refused.
     """
-    if isinstance(reason, OSError):
-        return getattr(reason, "winerror", None) == 4551
-    return reason == 0xC0E90002
+    if isinstance(reason, int):
+        return reason == 0xC0E90002
+    return getattr(reason, "winerror", None) == 4551
 
 
 class _BasicLimits(ctypes.Structure):

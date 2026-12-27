@@ -10,7 +10,7 @@ Svenska begrepp i appen och planen, och vad de heter i koden.
 | Kontrollsumma | `sha256` | Fingeravtryck som visar att filen inte ändrats |
 | Datamapp | `paths.data_dir()` | `%LOCALAPPDATA%\Moteinspelaren` |
 | Modeller | `paths.models_dir()` | Mappen `modeller` |
-| Program | `paths.bin_dir()` | Mappen `bin` (whisper.cpp, llama.cpp) |
+| Program | `paths.bin_dir()` | Mappen `bin` (llama.cpp) |
 | Möte, mötesmapp | `meetings.new_meeting()` | En mapp per möte under `moten\` |
 | Läge (samtal, fysiskt) | `mode` | Samtal = mikrofon + datorljud, fysiskt = bara mikrofon |
 | Spår | `Track` (`mic`, `system`) | `mic.wav` och `system.wav` |
@@ -25,7 +25,7 @@ Svenska begrepp i appen och planen, och vad de heter i koden.
 | Steg, status per steg | `steg` i meta.json | `väntar`, `pågår`, `klar`, `misslyckades` |
 | Påhittad rad | `drop_hallucinations()` | Text som Whisper hittat på |
 | Eko, ekofilter | `drop_echo()` | Mikrofonen hör högtalarna, så samma rad kommer två gånger |
-| Ordlista, styrelselista | `ordlista.txt`, `styrelse.txt` | Används av språkmodellen i fas 5, inte av Whisper |
+| Ordlista, styrelselista | `ordlista.txt`, `styrelse.txt` | Används av språkmodellen i fas 5, inte av KB-Whisper |
 | Felprocent | WER, `scripts/wer.py` | Andel fel ord jämfört med en handrättad text |
 | Talare, talaruppdelning | `talare` i transkript.json, `diarize_meeting()` | Vem som säger vad. "Talare 1, 2 …" eller "Du" |
 | Du | `YOU` | Den enda rösten på mikrofonen i läget Samtal |
@@ -40,7 +40,7 @@ Svenska begrepp i appen och planen, och vad de heter i koden.
 | Beslut | `beslut` | Det mötet tydligt bestämde, med tidsstämpel |
 | Att göra | `att_gora` (`vem`, `vad`, `senast`) | En uppgift med ansvarig och datum |
 | Mall | `Template`, `mallar/*.toml` | Text och instruktioner för de två dokumenten |
-| Språkmodell | `LlmServer`, `llama-server` | Skriver dokumenten |
+| Språkmodell | `LlmServer`, `llama.cpp:s server` | Skriver dokumenten |
 | Bearbetningskedja | `pipeline.process()` | Transkribering, talare och dokument i tur och ordning |
 | 15-dagarsradering | `retention.purge_expired()` | Raderar transkript, anteckningar och underlag |
 | Ej angivet | `UNKNOWN` | Står där namn eller datum inte sades |

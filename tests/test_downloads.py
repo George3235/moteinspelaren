@@ -32,7 +32,8 @@ def test_manifest_is_valid():
 def test_every_tier_gets_one_whisper_model_and_vad():
     for tier in Tier:
         ids = [f.id for f in downloads.files_for_tier(tier)]
-        assert sum(i.startswith("kb-whisper") for i in ids) == 1
+        assert sum(i.startswith("kb-whisper") and i.endswith("-encoder") for i in ids) == 1
+        assert sum(i.startswith("kb-whisper") for i in ids) == 6
         assert "silero-vad" in ids
 
 

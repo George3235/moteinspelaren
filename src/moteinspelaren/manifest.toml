@@ -6,28 +6,6 @@
 # --- Programs ---------------------------------------------------------------
 
 [[file]]
-# whisper.cpp is built by our own workflow (.github/workflows/build-whisper.yml):
-# a CPU and a Vulkan build from the same commit. Empty sha256 = not published yet,
-# the download is skipped. Program paths carry the version, so a new version gets
-# a fresh folder instead of being unpacked over the old one.
-id = "whisper-cpu"
-url = "https://github.com/George3235/moteinspelaren/releases/download/whisper-v1.9.6-b2/whisper-cpu-x64.zip"
-sha256 = "83b3c99088173c8daff8b4f05622a0fe0d2516db2efb16c5fb603de06e0a6cc2"
-size = 6263770
-path = "bin/whisper-v1.9.6-b2-cpu.zip"
-tiers = ["latt", "mellan", "stark"]
-license = "MIT"
-
-[[file]]
-id = "whisper-vulkan"
-url = "https://github.com/George3235/moteinspelaren/releases/download/whisper-v1.9.6-b2/whisper-vulkan-x64.zip"
-sha256 = "c912ef89e658d7e5e6e8df1308a2fb699f5a4e87db6d583bf322c1f9f33b4fb4"
-size = 19185433
-path = "bin/whisper-v1.9.6-b2-vulkan.zip"
-tiers = ["latt", "mellan", "stark"]
-license = "MIT"
-
-[[file]]
 # llama.cpp's own builds from llama.app, signed by Hugging Face, so Windows'
 # Smart App Control lets them run. They come as .zst files, which unzstd (also
 # signed) unpacks: it must stay before them in this list.
@@ -71,13 +49,122 @@ license = "MIT"
 # --- Speech models ----------------------------------------------------------
 
 [[file]]
+# Finds where someone is speaking.
 id = "silero-vad"
-url = "https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v6.2.0.bin"
-sha256 = "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"
-size = 885098
-path = "modeller/ggml-silero-v6.2.0.bin"
+url = "https://raw.githubusercontent.com/snakers4/silero-vad/v6.2/src/silero_vad/data/silero_vad.onnx"
+sha256 = "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3"
+size = 2327524
+path = "modeller/silero_vad.onnx"
 tiers = ["latt", "mellan", "stark"]
 license = "MIT"
+
+[[file]]
+id = "kb-whisper-small-encoder"
+url = "https://huggingface.co/KBLab/kb-whisper-small/resolve/3564d61a42fc210ceaa55a22a96dd64478959c78/onnx/encoder_model_q4.onnx"
+sha256 = "cc4276e0b7111038627f7aeeb145f169bc03a23e099d6a43154e8a90c3cf64bb"
+size = 66115340
+path = "modeller/kb-whisper-small/encoder_model_q4.onnx"
+tiers = ["latt"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-small-decoder"
+url = "https://huggingface.co/KBLab/kb-whisper-small/resolve/3564d61a42fc210ceaa55a22a96dd64478959c78/onnx/decoder_model_merged_q4.onnx"
+sha256 = "53c640039b015cff7488c331b07633d0cc8b3c83c7366ffd438fad6a23731cce"
+size = 232991571
+path = "modeller/kb-whisper-small/decoder_model_merged_q4.onnx"
+tiers = ["latt"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-small-config"
+url = "https://huggingface.co/KBLab/kb-whisper-small/resolve/3564d61a42fc210ceaa55a22a96dd64478959c78/config.json"
+sha256 = "140db3a6a718f234e0b6ddbd12841fde9180b97b8689840601d4f4acc8c1d4e1"
+size = 3690
+path = "modeller/kb-whisper-small/config.json"
+tiers = ["latt"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-small-generation"
+url = "https://huggingface.co/KBLab/kb-whisper-small/resolve/3564d61a42fc210ceaa55a22a96dd64478959c78/generation_config.json"
+sha256 = "90d06484338974d48edd3c047c304e139e978d1b2b8fd6eef129f4261f52f12f"
+size = 3911
+path = "modeller/kb-whisper-small/generation_config.json"
+tiers = ["latt"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-small-vocab"
+url = "https://huggingface.co/KBLab/kb-whisper-small/resolve/3564d61a42fc210ceaa55a22a96dd64478959c78/vocab.json"
+sha256 = "8f680bba319e01a653d2e8a5dbc17a9157179e0576e6ce74ce0c06356c6e24f9"
+size = 835550
+path = "modeller/kb-whisper-small/vocab.json"
+tiers = ["latt"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-small-tokens"
+url = "https://huggingface.co/KBLab/kb-whisper-small/resolve/3564d61a42fc210ceaa55a22a96dd64478959c78/added_tokens.json"
+sha256 = "9715fd2243b6f06a5858b5e32950d2853f73dd5bc201aafcf76f5082a2d8acd1"
+size = 34604
+path = "modeller/kb-whisper-small/added_tokens.json"
+tiers = ["latt"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-large-encoder"
+url = "https://huggingface.co/KBLab/kb-whisper-large/resolve/d5d5984b4d8f7c4847a8ea203f1976285fb28300/onnx/encoder_model_q4.onnx"
+sha256 = "0aafbeebf83ae0f65f346533b96311d3c2f61a7c5ee2267db1a8a1c8a8713a88"
+size = 424915933
+path = "modeller/kb-whisper-large/encoder_model_q4.onnx"
+tiers = ["mellan", "stark"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-large-decoder"
+url = "https://huggingface.co/KBLab/kb-whisper-large/resolve/d5d5984b4d8f7c4847a8ea203f1976285fb28300/onnx/decoder_model_merged_q4.onnx"
+sha256 = "9c2ab508b4ec344596641f35ddbeb5808c5ddfc49a33ed6f0603075b882130ef"
+size = 797253937
+path = "modeller/kb-whisper-large/decoder_model_merged_q4.onnx"
+tiers = ["mellan", "stark"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-large-config"
+url = "https://huggingface.co/KBLab/kb-whisper-large/resolve/d5d5984b4d8f7c4847a8ea203f1976285fb28300/config.json"
+sha256 = "48be972f94e790720e32b8711ad54860b1d06d5434079d3fcdfdfe1254d29c69"
+size = 3717
+path = "modeller/kb-whisper-large/config.json"
+tiers = ["mellan", "stark"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-large-generation"
+url = "https://huggingface.co/KBLab/kb-whisper-large/resolve/d5d5984b4d8f7c4847a8ea203f1976285fb28300/generation_config.json"
+sha256 = "8cd1a9dbdf2fff6a1d538f289a1f9f322e50adc2f8a5b4b11586bfe097afb6f9"
+size = 3849
+path = "modeller/kb-whisper-large/generation_config.json"
+tiers = ["mellan", "stark"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-large-vocab"
+url = "https://huggingface.co/KBLab/kb-whisper-large/resolve/d5d5984b4d8f7c4847a8ea203f1976285fb28300/vocab.json"
+sha256 = "6788c80b082e9b0d1393147d3a3e62ba19285ac0c82ace8e5ef00f37ead58971"
+size = 835528
+path = "modeller/kb-whisper-large/vocab.json"
+tiers = ["mellan", "stark"]
+license = "Apache-2.0"
+
+[[file]]
+id = "kb-whisper-large-tokens"
+url = "https://huggingface.co/KBLab/kb-whisper-large/resolve/d5d5984b4d8f7c4847a8ea203f1976285fb28300/added_tokens.json"
+sha256 = "3c51f66c4c21f9e126970078f11ae77a78c74aee8df606ee9daba86e467108e0"
+size = 34648
+path = "modeller/kb-whisper-large/added_tokens.json"
+tiers = ["mellan", "stark"]
+license = "Apache-2.0"
 
 # Speaker diarization (sherpa-onnx). Small and CPU-only, so every tier gets them.
 [[file]]
@@ -99,33 +186,6 @@ sha256 = "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5"
 size = 29596979
 path = "modeller/3dspeaker-campplus-voxceleb.onnx"
 tiers = ["latt", "mellan", "stark"]
-license = "Apache-2.0"
-
-[[file]]
-id = "kb-whisper-small-q5_0"
-url = "https://huggingface.co/KBLab/kb-whisper-small/resolve/3564d61a42fc210ceaa55a22a96dd64478959c78/ggml-model-q5_0.bin"
-sha256 = "6768836a51abc902e420c613153e6d418c90ea2774e913274d02ab23170225b7"
-size = 175209680
-path = "modeller/kb-whisper-small-q5_0.bin"
-tiers = ["latt"]
-license = "Apache-2.0"
-
-[[file]]
-id = "kb-whisper-large-q5_0"
-url = "https://huggingface.co/KBLab/kb-whisper-large/resolve/d5d5984b4d8f7c4847a8ea203f1976285fb28300/ggml-model-q5_0.bin"
-sha256 = "6d2863812d7410322bb7d8647a5c7260761300fa946714c9ed66d22bb30bcb19"
-size = 1081140203
-path = "modeller/kb-whisper-large-q5_0.bin"
-tiers = ["mellan"]
-license = "Apache-2.0"
-
-[[file]]
-id = "kb-whisper-large"
-url = "https://huggingface.co/KBLab/kb-whisper-large/resolve/d5d5984b4d8f7c4847a8ea203f1976285fb28300/ggml-model.bin"
-sha256 = "b66f2dda369a88f6c03fe37326d7cc37aa216f6f34e6fc1be686e497ba9c2f39"
-size = 3095033483
-path = "modeller/kb-whisper-large.bin"
-tiers = ["stark"]
 license = "Apache-2.0"
 
 # --- Language models (write the documents) -----------------------------------

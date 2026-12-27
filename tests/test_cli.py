@@ -30,7 +30,7 @@ def test_export_writes_word_and_warns_it_is_never_deleted(tmp_path, capsys):
 def test_models_list_does_not_download(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("MOTEINSPELAREN_HOME", str(tmp_path))
     assert cli.main(["models", "list", "--tier", "latt"]) == 0
-    assert "kb-whisper-small-q5_0" in capsys.readouterr().out
+    assert "kb-whisper-small-encoder" in capsys.readouterr().out
     assert not any(tmp_path.iterdir())
 
 

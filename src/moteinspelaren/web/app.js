@@ -816,7 +816,7 @@ async function deleteMeeting() {
 const TIER_TEXT = {
   latt: "Fungerar på alla datorer, även med 8\u00a0GB minne. Språket blir enklare, och ett långt möte kan ta flera timmar att bearbeta.",
   mellan: "Bättre svenska och färre missade beslut. Behöver 16\u00a0GB minne eller ett grafikkort med 6\u00a0GB.",
-  stark: "Bäst på att höra vad som sägs. Behöver ett grafikkort med minst 10\u00a0GB.",
+  stark: "Använder just nu samma modeller som Mellan.",
 };
 
 function bindSetup() {

@@ -85,7 +85,7 @@ def test_a_new_transcript_puts_the_later_steps_back_to_waiting(meeting, monkeypa
     monkeypatch.setattr(summarize, "summarize_meeting", fake_summarize())
     meetings.set_step(meeting, "dokument", "klar")
     monkeypatch.setattr(transcribe, "model_path", lambda tier: meeting / "m.bin")
-    monkeypatch.setattr(transcribe, "_transcribe_track", lambda *a: [])
+    monkeypatch.setattr(transcribe._Listener, "segments", lambda *a: [])
     transcribe.transcribe_meeting(meeting, Tier.LATT, False)
     steps = meetings.read_meta(meeting)["steg"]
     assert steps == {"transkribering": "klar", "talare": "väntar", "dokument": "väntar"}

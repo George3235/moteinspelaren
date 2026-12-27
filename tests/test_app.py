@@ -383,7 +383,7 @@ def test_setup_suggests_a_tier_and_downloads_nothing_by_itself(monkeypatch):
 
 def test_unused_models_are_not_deleted_while_the_app_works():
     api = make_api()
-    leftover = paths.data_dir() / "modeller" / "kb-whisper-large.bin"
+    leftover = paths.data_dir() / "modeller" / "kb-whisper-large" / "encoder_model_q4.onnx"
     leftover.parent.mkdir(parents=True)
     leftover.write_bytes(b"x")
     assert api.setup()["oanvant_gb"] == 0.1

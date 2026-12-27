@@ -167,6 +167,9 @@ def _unpack_zst(packed: Path, root: Path) -> None:
                 raise DownloadError(paths.DISK_FULL) from error
         if children.blocked(getattr(error, "returncode", 0)):
             raise DownloadError(children.BLOCKED) from error
+        # The unpacker writes the file itself, so a full disk shows only like this.
+        if shutil.disk_usage(packed.parent).free < 200 * 1024 * 1024:
+            raise DownloadError(paths.DISK_FULL) from error
         raise DownloadError(f"Kunde inte packa upp {result.name}. {TRY_THIS}") from error
     half.replace(result)
 

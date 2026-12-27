@@ -14,14 +14,12 @@ from moteinspelaren import __version__
 ROOT = Path(SPECPATH).parent
 NAME = "Moteinspelaren"
 SYSTEM32 = Path(os.environ["SystemRoot"]) / "System32"
-# Microsoft's Visual C++ files for whisper.cpp, see moteinspelaren/runtime.py.
-VC_FILES = ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll", "vcomp140.dll")
-
 # Every package's own license text must follow the program. proxy-tools and
 # sherpa-onnx-core carry no file; they are named in THIRD_PARTY_LICENSES.
 PACKAGES = (
-    "bottle cffi clr-loader comtypes lxml numpy pyaudiowpatch pycparser pyinstaller python-docx "
-    "pythonnet pywebview sherpa-onnx typing-extensions"
+    "bottle cffi clr-loader comtypes flatbuffers lxml numpy onnxruntime-directml packaging "
+    "protobuf pyaudiowpatch pycparser pyinstaller python-docx pythonnet pywebview sherpa-onnx "
+    "typing-extensions"
 ).split()
 
 
@@ -37,20 +35,26 @@ def license_files():
 
 build = Analysis(
     [str(ROOT / "installer" / "start.py")],
-    binaries=collect_dynamic_libs("sherpa_onnx"),
+    binaries=collect_dynamic_libs("sherpa_onnx") + collect_dynamic_libs("onnxruntime"),
     datas=[
         *collect_data_files("moteinspelaren"),
-        *((str(SYSTEM32 / name), "vcruntime") for name in VC_FILES),
         *((str(source), folder) for source, folder in license_files()),
         (str(ROOT / "LICENSE"), "."),
         (str(ROOT / "THIRD_PARTY_LICENSES"), "."),
     ],
     hiddenimports=["moteinspelaren.tray"],
-    excludes=["tkinter", "pytest", "setuptools"],
+    excludes=["tkinter", "pytest", "setuptools", "sympy", "mpmath"],
 )
 # Part of Windows 10 and 11; copies found on the build computer would only be older.
 build.binaries = [
     item for item in build.binaries if not item[0].lower().startswith(("api-ms-win", "ucrtbase"))
+]
+# Microsoft's Visual C++ files: the ones in Windows. PyInstaller would otherwise take
+# whatever is first on the build computer's PATH, for example an old one from Java.
+VC_FILES = ("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+build.binaries = [
+    (name, str(SYSTEM32 / name), kind) if name.lower() in VC_FILES else (name, source, kind)
+    for name, source, kind in build.binaries
 ]
 exe = EXE(
     PYZ(build.pure),

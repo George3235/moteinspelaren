@@ -92,7 +92,7 @@ class LlmServer:
         # serve-child is the plain server. `serve` hands over to a background service
         # that outlives the job and listens where we did not ask it to.
         args = [str(exe), "serve-child"]
-        args += ["-m", os.path.relpath(self.model, root)]  # see transcribe.run_whisper
+        args += ["-m", os.path.relpath(self.model, root)]  # relative: safe with any user name
         args += ["--host", "127.0.0.1", "--port", str(port)]
         args += ["-c", str(CONTEXT_TOKENS), "-ngl", str(gpu_layers), "-np", "1"]
         args += ["-t", str(min(os.cpu_count() or 4, 8)), "--no-webui", "--offline"]
