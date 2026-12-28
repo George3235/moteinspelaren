@@ -95,6 +95,9 @@ Talet till text görs sedan 27 december 2026 med ONNX Runtime. Raderna nedan som
 | --- | --- | --- |
 | 3 min 8 s påhittat tal, fem meningar tio gånger, Lätt | RX 7700 XT (DirectML) | Alla meningar med. 11 s |
 | Samma, stora modellen | RX 7700 XT (DirectML) / bara processorn | Alla meningar med. 40 s / 70 s |
+| Riksdagsdebatten UbU30, en timme riktigt tal (17 anföranden), skillnad mot protokollet | RX 7700 XT (DirectML) | Lätt 20,2 %, Mellan 18,2 %. Med whisper.cpp: Lätt 25,0 %, stora modellen 21,2–21,5 % |
+| Samma, tid för en timme ljud | RX 7700 XT (DirectML) | Lätt 3 min, Mellan 12 min (whisper.cpp: 2 och 4 min) |
+| Samma, bara processorn | AMD Ryzen | Lätt 5 min, Mellan 23 min (whisper.cpp: 7 och 28 min) |
 | En minut brus utan tal | AMD Ryzen | Ingen text |
 | Byggd app: hela kedjan på 18,8 s tal | RX 7700 XT | Lätt 17 s, Stark 25 s från ljud till färdiga dokument |
 

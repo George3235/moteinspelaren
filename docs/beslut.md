@@ -198,4 +198,5 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-27 | ONNX Runtimes telemetri stängs av innan någon modell laddas | Den är på som standard i Microsofts Windows-bygge. Anropet räcker troligen inte helt: en händelse kan loggas redan när programmet laddas, och talarindelningens egen kopia stängs inte av. George godkände den risken, om README beskriver den |
 | 2026-12-27 | `build-whisper.yml` och `runtime.py` tas bort | De behövdes bara för whisper.cpp. Utgåvan `whisper-v1.9.6-b2` ska vara kvar för version 0.1.0 |
 | 2026-12-27 | Visual C++-filerna i installationen tas från Windows, inte från byggdatorns PATH | Granskningen visade att de annars kom med Javas äldre kopior |
+| 2026-12-28 | Kvaliteten med ONNX Runtime mättes om på samma riksdagsdebatt som tidigare | Lätt 20,2 % och Mellan 18,2 % mot protokollet, bättre än whisper.cpp (25,0 och 21,2–21,5 %). Grafikkortet är långsammare, processorn snabbare |
 | 2026-12-27 | `DirectML.dll` får följa med, trots Microsofts egna licensvillkor | George godkände undantaget. Utan den går tal till text bara på processorn |
