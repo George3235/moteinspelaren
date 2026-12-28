@@ -81,6 +81,12 @@ flowchart LR
 
 Alla steg körs som lokala program på datorn. Hur modulerna hänger ihop står i [docs/arkitektur.md](docs/arkitektur.md).
 
+## Telemetri
+
+Appen har ingen egen telemetri eller kraschrapportering. Tal till text och talarindelningen använder Microsofts ONNX Runtime, och den kan lämna händelser till Windows eget diagnostiksystem. Appen stänger av det den kan, men en händelse kan hinna loggas när programmet startar, och talarindelningens kopia går inte att stänga av. Windows kan skicka sådant vidare till Microsoft beroende på datorns inställningar.
+
+Ljud, transkript och dokument ingår inte. Det handlar om tekniska uppgifter om programmet och datorn, och där kan sökvägen till programmet ingå, med ditt Windows-användarnamn. Vad som faktiskt skickas har vi inte mätt. Vill du minska det, stäng av valfria diagnostikdata i Windows under Inställningar, Sekretess och säkerhet, Diagnostik och feedback.
+
 ## Mätvärden
 
 Talet till text görs sedan 27 december 2026 med ONNX Runtime. Raderna nedan som nämner q5_0, "large (full)" eller Vulkan för tal mättes med det tidigare programmet, whisper.cpp.
@@ -126,7 +132,7 @@ Allt är mätt på utvecklarens dator. En dator med 8 GB RAM och riktiga styrels
 
 ## Ansvar och personuppgifter
 
-Appen skickar ingen data till utvecklaren eller någon annan. Föreningen som använder appen är personuppgiftsansvarig för sina inspelningar. Programvaran levereras i befintligt skick, utan garanti (se [LICENSE](LICENSE)). Mer om radering och GDPR finns i [PLAN.md](PLAN.md#gdpr-ansvar-och-säkerhet).
+Appen skickar ingen data till utvecklaren. Ett undantag som gäller Windows står under [Telemetri](#telemetri). Föreningen som använder appen är personuppgiftsansvarig för sina inspelningar. Programvaran levereras i befintligt skick, utan garanti (se [LICENSE](LICENSE)). Mer om radering och GDPR finns i [PLAN.md](PLAN.md#gdpr-ansvar-och-säkerhet).
 
 Vill du kontrollera att inget skickas kan du slå på flygplansläge när modellerna är hämtade. Allt utom Sök efter uppdatering fungerar ändå. Du kan också följa nätverkstrafiken i Resursövervakaren i Windows, fliken Nätverk. När appen pratar med språkmodellen går det till `127.0.0.1`, som är datorn själv.
 

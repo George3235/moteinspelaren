@@ -195,7 +195,7 @@ Stora beslut finns i PLAN.md (frågorna Q1–Q54). Här loggas besluten under by
 | 2026-12-27 | Tal till text: KB-Whisper (ONNX, q4) i `onnxruntime-directml` 1.24.4 ersätter whisper.cpp (avviker från PLAN.md) | whisper.cpp stoppades av Smart appkontroll. George valde bytet |
 | 2026-12-27 | Bara avlyssningsdelen (encodern) körs på grafikkortet | Skrivdelen gav skräptext på DirectML. Det kostar fart: 40 s mot 12 s för stora modellen på 3 min ljud |
 | 2026-12-27 | Efter varje punkt tvingas modellen skriva en tid | Stora modellen skrev annars 20 sekunder som en replik, och då går det inte att säga vem som sa vad |
-| 2026-12-27 | ONNX Runtimes telemetri stängs av innan någon modell laddas | Den är på som standard i Microsofts Windows-bygge. Anropet räcker troligen inte helt: en händelse kan loggas redan när programmet laddas, och talarindelningens egen kopia stängs inte av. Öppen fråga |
+| 2026-12-27 | ONNX Runtimes telemetri stängs av innan någon modell laddas | Den är på som standard i Microsofts Windows-bygge. Anropet räcker troligen inte helt: en händelse kan loggas redan när programmet laddas, och talarindelningens egen kopia stängs inte av. George godkände den risken, om README beskriver den |
 | 2026-12-27 | `build-whisper.yml` och `runtime.py` tas bort | De behövdes bara för whisper.cpp. Utgåvan `whisper-v1.9.6-b2` ska vara kvar för version 0.1.0 |
 | 2026-12-27 | Visual C++-filerna i installationen tas från Windows, inte från byggdatorns PATH | Granskningen visade att de annars kom med Javas äldre kopior |
 | 2026-12-27 | `DirectML.dll` får följa med, trots Microsofts egna licensvillkor | George godkände undantaget. Utan den går tal till text bara på processorn |
